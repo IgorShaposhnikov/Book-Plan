@@ -12,6 +12,7 @@ from apps.bookings.models import (
     BookingStatus,
     Category,
     ModerationStatus,
+    Reference,
     Resource,
     ResourceKind,
     ResourceStatus,
@@ -21,9 +22,17 @@ from apps.bookings.selectors import (
     booking_list,
     category_get,
     category_list,
+    reference_list,
     resource_list,
 )
-from apps.bookings.services import category_create, category_delete, category_update
+from apps.bookings.services import (
+    category_create,
+    category_delete,
+    category_update,
+    reference_create,
+    reference_delete,
+    reference_update,
+)
 from apps.common.pagination import MAX_DB_ID, PaginationInputSerializer, paginated_response_data
 
 
@@ -356,4 +365,82 @@ class CategoryDeleteApi(APIView):
             category_delete(category_id=serializer.validated_data["id"])
         except Category.DoesNotExist as exc:
             raise NotFound() from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ReferenceListCreateApi(APIView):
+    """Класс, предоставляющий список и создание значений справочников"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class FilterSerializer(serializers.Serializer):
+        """Класс, проверяющий тип справочника и параметры страницы"""
+
+        type = serializers.CharField(source="reference_type", max_length=64, required=False)
+        page = serializers.IntegerField(min_value=1, default=1)
+        page_size = serializers.IntegerField(min_value=1, max_value=100, default=20)
+
+    class InputSerializer(serializers.Serializer):
+        """Класс, проверяющий свойства значения справочника"""
+
+        type = serializers.CharField(source="reference_type", max_length=64)
+        value = serializers.CharField(max_length=255)
+        is_active = serializers.BooleanField(default=True)
+
+    class OutputSerializer(serializers.ModelSerializer):
+        """Класс, представляющий значение справочника в ответе API"""
+
+        class Meta:
+            """Класс, задающий поля значения справочника в ответе"""
+
+            model = Reference
+            fields = ("id", "type", "value", "is_active")
+            read_only_fields = fields
+
+    def get(self, request: Request) -> Response:
+        """Метод, возвращающий страницу значений с фильтром по типу справочника"""
+
+        query = self.FilterSerializer(data=request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        params = query.validated_data
+        count, references = reference_list(**params)
+        return Response(
+            {
+                "count": count,
+                "page": params["page"],
+                "page_size": params["page_size"],
+                "results": self.OutputSerializer(references, many=True).data,
+            }
+        )
+
+    def post(self, request: Request) -> Response:
+        """Метод, создающий значение справочника с проверенными свойствами"""
+
+        serializer = self.InputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reference = reference_create(**serializer.validated_data)
+        return Response(self.OutputSerializer(reference).data, status=status.HTTP_201_CREATED)
+
+
+class ReferenceDetailApi(APIView):
+    """Класс, предоставляющий изменение и удаление значения справочника"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+    InputSerializer = ReferenceListCreateApi.InputSerializer
+    OutputSerializer = ReferenceListCreateApi.OutputSerializer
+
+    def patch(self, request: Request, reference_id: str) -> Response:
+        """Метод, изменяющий переданные свойства значения справочника"""
+
+        serializer = self.InputSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        reference = reference_update(
+            reference_id=_object_id(reference_id), **serializer.validated_data
+        )
+        return Response(self.OutputSerializer(reference).data)
+
+    def delete(self, request: Request, reference_id: str) -> Response:
+        """Метод, удаляющий неиспользуемое значение справочника"""
+
+        reference_delete(reference_id=_object_id(reference_id))
         return Response(status=status.HTTP_204_NO_CONTENT)
