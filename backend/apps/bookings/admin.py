@@ -2,6 +2,8 @@ from collections.abc import Callable
 
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
+from django.core.exceptions import ValidationError
+from django.db import DatabaseError, transaction
 from django.db.models import Count, Q, QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.template.response import TemplateResponse
@@ -109,24 +111,29 @@ class ResourceAdmin(admin.ModelAdmin):
             return None
 
         resources = list(queryset.order_by("pk"))
+        to_change = [resource for resource in resources if resource.is_active != is_active]
         if request.POST.get("post") == "yes":
-            changed = 0
-            for resource in resources:
-                if resource.is_active == is_active:
-                    continue
-                try:
-                    service(actor=request.user, resource_id=resource.pk)
-                except PermissionDenied:
-                    self.message_user(
-                        request, "Действие доступно только администратору.", messages.ERROR
-                    )
-                    return None
-                changed += 1
+            # Все ресурсы меняются в одной транзакции: при ошибке откатывается весь список
+            try:
+                with transaction.atomic():
+                    for resource in to_change:
+                        service(actor=request.user, resource_id=resource.pk)
+            except PermissionDenied:
+                self.message_user(
+                    request, "Действие доступно только администратору.", messages.ERROR
+                )
+                return None
+            except (Resource.DoesNotExist, ValidationError, DatabaseError):
+                self.message_user(
+                    request,
+                    "Не удалось изменить ресурсы. Ничего не изменено, попробуйте ещё раз.",
+                    messages.ERROR,
+                )
+                return None
             verb = "активировано" if is_active else "деактивировано"
-            self.message_user(request, f"Ресурсов {verb}: {changed}.", messages.SUCCESS)
+            self.message_user(request, f"Ресурсов {verb}: {len(to_change)}.", messages.SUCCESS)
             return None
 
-        to_change = [resource for resource in resources if resource.is_active != is_active]
         context = {
             **self.admin_site.each_context(request),
             "title": "Подтвердите активацию" if is_active else "Подтвердите деактивацию",

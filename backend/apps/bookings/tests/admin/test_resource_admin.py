@@ -2,11 +2,14 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.admin import helpers
+from django.contrib.messages import get_messages
+from django.db import DatabaseError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
+from apps.bookings import admin as bookings_admin
 from apps.bookings.models import (
     Booking,
     BookingStatus,
@@ -176,3 +179,31 @@ def test_actions_are_hidden_from_non_admin_roles(role: str, resource: Resource):
     resource.refresh_from_db()
     assert resource.is_active is True
     assert not ResourceActivationLog.objects.exists()
+
+
+def test_bulk_deactivation_rolls_back_when_one_resource_fails(
+    admin_user: User, monkeypatch: pytest.MonkeyPatch
+):
+    """Функция, проверяющая, что при ошибке на одном ресурсе не меняется ни один"""
+
+    first = Resource.objects.create(name="A", kind=ResourceKind.UNIVERSITY_ROOM, capacity=2)
+    second = Resource.objects.create(name="B", kind=ResourceKind.UNIVERSITY_ROOM, capacity=2)
+    real_deactivate = bookings_admin.resource_deactivate
+
+    def failing_deactivate(*, actor: User, resource_id: int) -> Resource:
+        if resource_id == second.pk:
+            raise DatabaseError("boom")
+        return real_deactivate(actor=actor, resource_id=resource_id)
+
+    monkeypatch.setattr(bookings_admin, "resource_deactivate", failing_deactivate)
+
+    response = _run_action(admin_user, "deactivate_resources", [first, second], confirm=True)
+
+    assert response.status_code == 302
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.is_active is True
+    assert second.is_active is True
+    assert not ResourceActivationLog.objects.exists()
+    texts = [str(m) for m in get_messages(response.wsgi_request)]
+    assert any("Ничего не изменено" in text for text in texts)
