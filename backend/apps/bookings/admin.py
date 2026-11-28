@@ -22,10 +22,14 @@ def _is_platform_admin(user: User) -> bool:
 
 @admin.register(Resource)
 class ResourceAdmin(admin.ModelAdmin):
-    """Класс, показывающий ресурсы в админке с действиями активации и деактивации"""
+    """Класс, показывающий ресурсы в админке с действиями активации и деактивации
+
+    Активность меняется только через сервисы активации, чтобы не обходить журнал
+    """
 
     list_display = ("id", "name", "kind", "capacity", "is_active", "upcoming_bookings")
     list_filter = ("kind", "is_active")
+    readonly_fields = ("is_active",)
     actions = ("activate_resources", "deactivate_resources")
     confirmation_template = "admin/bookings/resource/activation_confirmation.html"
 
