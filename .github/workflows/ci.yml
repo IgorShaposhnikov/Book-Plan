@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, master]
+    branches: [dev]
   pull_request:
 
 concurrency:
@@ -88,7 +88,7 @@ jobs:
         run: uv run --locked python manage.py makemigrations --check --dry-run
 
       - name: Run tests
-        run: uv run --locked pytest
+        run: uv run --locked pytest --cov=apps --cov-report=term-missing:skip-covered
 
   frontend:
     runs-on: ubuntu-latest
@@ -200,7 +200,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # /opt/book-plan/.env with production secrets lives only on the server;
-      # the deployed IMAGE_TAG is saved there so manual docker compose calls use it too
+      # it keeps the last good IMAGE_TAG, which is updated only after the smoke test passes
       - name: Deploy
         env:
           DEPLOY_DIR: /opt/book-plan
@@ -212,9 +212,6 @@ jobs:
           docker compose up -d --wait db
           docker compose run --rm -T backend python manage.py migrate --noinput
           docker compose up -d --wait --remove-orphans
-          sed -i '/^IMAGE_TAG=/d' .env
-          [ -z "$(tail -c1 .env)" ] || echo >> .env
-          echo "IMAGE_TAG=$IMAGE_TAG" >> .env
 
       - name: Smoke test
         working-directory: /opt/book-plan
@@ -226,8 +223,29 @@ jobs:
           echo "::error::$url is not responding"
           exit 1
 
+      - name: Save deployed image tag
+        working-directory: /opt/book-plan
+        run: |
+          sed -i '/^IMAGE_TAG=/d' .env
+          [ -z "$(tail -c1 .env)" ] || echo >> .env
+          echo "IMAGE_TAG=sha-${GITHUB_SHA::7}" >> .env
+
+      # without an exported IMAGE_TAG compose takes the last good one from .env
+      - name: Roll back to previous image
+        if: failure()
+        working-directory: /opt/book-plan
+        run: |
+          if ! grep -q '^IMAGE_TAG=' .env; then
+            echo "::error::no previous IMAGE_TAG in .env, nothing to roll back to"
+            exit 1
+          fi
+          docker compose up -d --wait backend
+          echo "::warning::rolled back to $(grep '^IMAGE_TAG=' .env)"
+
+      # keep the two newest images so a rollback does not need a pull
       - name: Remove old images
         if: always()
-        run: >-
-          docker image prune -af
-          --filter "label=org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+        run: |
+          docker image ls "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/book-plan-backend" --format '{{.ID}}' \
+            | awk '!seen[$0]++' | tail -n +3 | xargs -r docker image rm -f || true
+          docker image prune -f
