@@ -162,23 +162,15 @@ def _object_id(value: str) -> int:
     return serializer.validated_data["id"]
 
 
-class CategoryListCreateApi(APIView):
-    """Класс, предоставляющий список и создание категорий администратору"""
+class CategoryListApi(APIView):
+    """Класс, предоставляющий список категорий администратору"""
 
     permission_classes = [IsAuthenticated, IsAdminRole]
 
-    class FilterSerializer(PaginationInputSerializer):
+    class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий параметры поиска и пагинации категорий"""
 
         search = serializers.CharField(max_length=255, allow_blank=True, default="")
-
-    class InputSerializer(serializers.Serializer):
-        """Класс, проверяющий свойства создаваемой или изменяемой категории"""
-
-        name = serializers.CharField(max_length=255)
-        slug = serializers.SlugField(max_length=255)
-        description = serializers.CharField(allow_blank=True, default="")
-        is_active = serializers.BooleanField(default=True)
 
     class OutputSerializer(serializers.ModelSerializer):
         """Класс, представляющий категорию в ответе API"""
@@ -193,7 +185,7 @@ class CategoryListCreateApi(APIView):
     def get(self, request: Request) -> Response:
         """Метод, возвращающий страницу категорий с поиском"""
 
-        query = self.FilterSerializer(data=request.query_params.dict())
+        query = self.InputSerializer(data=request.query_params.dict())
         query.is_valid(raise_exception=True)
         params = query.validated_data
         return Response(
@@ -205,6 +197,23 @@ class CategoryListCreateApi(APIView):
             )
         )
 
+
+class CategoryCreateApi(APIView):
+    """Класс, создающий категорию по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(serializers.Serializer):
+        """Класс, проверяющий свойства создаваемой категории"""
+
+        name = serializers.CharField(max_length=255)
+        slug = serializers.SlugField(max_length=255)
+        description = serializers.CharField(allow_blank=True, default="")
+        is_active = serializers.BooleanField(default=True)
+
+    class OutputSerializer(CategoryListApi.OutputSerializer):
+        """Класс, представляющий созданную категорию"""
+
     def post(self, request: Request) -> Response:
         """Метод, создающий категорию с проверенными свойствами"""
 
@@ -215,19 +224,37 @@ class CategoryListCreateApi(APIView):
 
 
 class CategoryDetailApi(APIView):
-    """Класс, предоставляющий просмотр, изменение и удаление категории"""
+    """Класс, предоставляющий просмотр категории"""
 
     permission_classes = [IsAuthenticated, IsAdminRole]
-    InputSerializer = CategoryListCreateApi.InputSerializer
-    OutputSerializer = CategoryListCreateApi.OutputSerializer
+
+    class InputSerializer(ObjectIdSerializer):
+        """Класс, проверяющий идентификатор запрошенной категории"""
+
+    class OutputSerializer(CategoryListApi.OutputSerializer):
+        """Класс, представляющий запрошенную категорию"""
 
     def get(self, request: Request, category_id: str) -> Response:
         """Метод, возвращающий карточку категории"""
 
-        category = category_get(category_id=_object_id(category_id))
+        serializer = self.InputSerializer(data={"id": category_id})
+        serializer.is_valid(raise_exception=True)
+        category = category_get(category_id=serializer.validated_data["id"])
         if category is None:
             raise NotFound()
         return Response(self.OutputSerializer(category).data)
+
+
+class CategoryUpdateApi(APIView):
+    """Класс, изменяющий категорию по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(CategoryCreateApi.InputSerializer):
+        """Класс, проверяющий изменяемые свойства категории"""
+
+    class OutputSerializer(CategoryListApi.OutputSerializer):
+        """Класс, представляющий изменённую категорию"""
 
     def patch(self, request: Request, category_id: str) -> Response:
         """Метод, изменяющий только переданные свойства категории"""
@@ -242,11 +269,22 @@ class CategoryDetailApi(APIView):
             raise NotFound() from exc
         return Response(self.OutputSerializer(category).data)
 
+
+class CategoryDeleteApi(APIView):
+    """Класс, удаляющий категорию по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(ObjectIdSerializer):
+        """Класс, проверяющий идентификатор удаляемой категории"""
+
     def delete(self, request: Request, category_id: str) -> Response:
         """Метод, удаляющий неиспользуемую категорию"""
 
+        serializer = self.InputSerializer(data={"id": category_id})
+        serializer.is_valid(raise_exception=True)
         try:
-            category_delete(category_id=_object_id(category_id))
+            category_delete(category_id=serializer.validated_data["id"])
         except Category.DoesNotExist as exc:
             raise NotFound() from exc
         return Response(status=status.HTTP_204_NO_CONTENT)

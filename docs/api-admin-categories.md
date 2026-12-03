@@ -50,6 +50,14 @@ Slug сохраняется в нижнем регистре при создан
 `PATCH /api/v1/admin/categories/{id}/` с телом `{"is_active": false}`.
 При удалении категории связанные ресурсы сохраняются, их `category_id` становится `null`.
 
+## Устройство API
+
+Каждая операция реализована отдельным `APIView`: `CategoryListApi`, `CategoryCreateApi`,
+`CategoryDetailApi`, `CategoryUpdateApi`, `CategoryDeleteApi`. Общий обработчик
+`apps.common.apis.api_methods` выбирает класс по HTTP-методу, сохраняя единые REST-адреса.
+Аутентификацию, проверку прав, CSRF и обработку ошибок выполняет выбранный `APIView`.
+Селектор возвращает `QuerySet`, а общая пагинация формирует страницу ответа.
+
 ## Ошибки
 
 Ошибки имеют единый формат:

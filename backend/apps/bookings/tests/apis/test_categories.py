@@ -52,6 +52,21 @@ def test_category_crud(admin_client: APIClient) -> None:
     assert admin_client.get(detail).status_code == 404
 
 
+def test_category_session_authentication_still_requires_csrf() -> None:
+    """Функция, проверяющая защиту изменения категорий при входе через сессию"""
+
+    user = User.objects.create_user(username="session-admin", role=Role.ADMIN)
+    client = APIClient(enforce_csrf_checks=True)
+    client.force_login(user)
+
+    assert client.get(URL).status_code == 200
+    response = client.post(URL, {"name": "Rooms", "slug": "rooms"}, format="json")
+
+    assert response.status_code == 403
+    assert response.data["code"] == "ACCESS_DENIED"
+    assert not Category.objects.exists()
+
+
 def test_category_duplicate_slug_is_rejected_on_create_and_update(
     admin_client: APIClient, category: Category
 ) -> None:
