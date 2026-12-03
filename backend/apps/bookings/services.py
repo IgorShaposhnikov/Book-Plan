@@ -151,10 +151,13 @@ def category_delete(*, category_id: int) -> None:
     """Функция, удаляющая категорию при отсутствии неархивных объявлений"""
 
     category = Category.objects.select_for_update().get(pk=category_id)
-    count = category.resources.exclude(status=ResourceStatus.ARCHIVED).count()
+    statuses = (
+        category.resources.select_for_update().order_by("pk").values_list("status", flat=True)
+    )
+    count = sum(status != ResourceStatus.ARCHIVED for status in statuses)
     if count:
         raise CategoryInUse(
             f"Category is used by {count} non-archived listing(s). "
-            "Deactivate it with is_active=false."
+            "Archive these listings before deleting the category."
         )
     category.delete()

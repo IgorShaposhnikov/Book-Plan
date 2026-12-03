@@ -44,8 +44,15 @@ def test_category_delete_counts_all_non_archived_listings(admin_client: APIClien
     assert response.status_code == 409
     assert response.data["code"] == "CATEGORY_IN_USE"
     assert "2 non-archived listing(s)" in response.data["message"]
+    assert "Archive these listings" in response.data["message"]
     assert set(response.data) == {"code", "message", "details"}
     assert category.resources.count() == 3
+
+    deactivated = admin_client.patch(
+        f"/api/v1/admin/categories/{category.pk}/", {"is_active": False}, format="json"
+    )
+    assert deactivated.status_code == 200
+    assert admin_client.delete(f"/api/v1/admin/categories/{category.pk}/").status_code == 409
 
 
 def test_category_delete_preserves_archived_resources_and_bookings(admin_client: APIClient) -> None:

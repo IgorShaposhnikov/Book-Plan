@@ -8,6 +8,7 @@ from apps.bookings.models import Booking, Category, Resource
 
 def resource_list(
     *,
+    status: str | None = None,
     moderation_status: str | None = None,
     category: str | None = None,
     provider: int | None = None,
@@ -18,6 +19,8 @@ def resource_list(
     """Функция, возвращающая количество найденных объявлений и выбранную страницу"""
 
     resources = Resource.objects.order_by("-created_at", "-pk")
+    if status is not None:
+        resources = resources.filter(status=status)
     if moderation_status is not None:
         resources = resources.filter(moderation_status=moderation_status)
     if category is not None:

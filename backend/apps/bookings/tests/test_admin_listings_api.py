@@ -6,7 +6,7 @@ from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
-from apps.bookings.models import ModerationStatus, ResourceKind
+from apps.bookings.models import ModerationStatus, ResourceKind, ResourceStatus
 
 pytestmark = pytest.mark.django_db
 LISTINGS_URL = "/api/v1/admin/listings/"
@@ -29,6 +29,7 @@ def test_admin_listing_filters_can_be_combined(admin_client, listing_factory):
     matching_fields = {
         "manager": provider,
         "moderation_status": ModerationStatus.APPROVED,
+        "status": ResourceStatus.ARCHIVED,
     }
     match = listing_factory(**matching_fields)
     listing_factory(manager=provider)
@@ -40,6 +41,7 @@ def test_admin_listing_filters_can_be_combined(admin_client, listing_factory):
         LISTINGS_URL,
         {
             "moderation_status": ModerationStatus.APPROVED,
+            "status": ResourceStatus.ARCHIVED,
             "category": ResourceKind.UNIVERSITY_ROOM,
             "provider": provider.pk,
             "search": "MEETING",
@@ -57,10 +59,28 @@ def test_admin_listing_filters_can_be_combined(admin_client, listing_factory):
         "title": match.name,
         "category": match.kind,
         "provider": provider.pk,
+        "status": match.status,
         "moderation_status": match.moderation_status,
         "created_at": listing["created_at"],
     }
     assert parse_datetime(listing["created_at"]) == match.created_at
+
+
+def test_admin_listing_distinguishes_lifecycle_statuses(admin_client, listing_factory):
+    """Функция, проверяющая различение действующих и архивных объявлений в списке"""
+
+    active = listing_factory()
+    archived = listing_factory(status=ResourceStatus.ARCHIVED)
+
+    all_rows = admin_client.get(LISTINGS_URL).json()["results"]
+    assert {row["id"]: row["status"] for row in all_rows} == {
+        active.pk: ResourceStatus.ACTIVE,
+        archived.pk: ResourceStatus.ARCHIVED,
+    }
+    for resource in (active, archived):
+        response = admin_client.get(LISTINGS_URL, {"status": resource.status}).json()
+        assert response["count"] == 1
+        assert [row["id"] for row in response["results"]] == [resource.pk]
 
 
 def test_admin_listing_paginates_in_stable_creation_order(admin_client, listing_factory):
@@ -123,6 +143,7 @@ def test_admin_listing_rejects_anonymous_client():
     ("field", "value"),
     [
         ("moderation_status", "UNKNOWN"),
+        ("status", "UNKNOWN"),
         ("category", "UNKNOWN"),
         ("provider", 0),
         ("page", 0),

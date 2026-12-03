@@ -4,7 +4,7 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
-from apps.bookings.models import ModerationStatus, ResourceKind
+from apps.bookings.models import ModerationStatus, ResourceKind, ResourceStatus
 from apps.bookings.selectors import resource_list
 
 pytestmark = pytest.mark.django_db
@@ -14,7 +14,11 @@ def test_resource_list_filters_and_counts_before_pagination(listing_factory):
     """Функция, проверяющая фильтры и количество объявлений без HTTP"""
 
     provider = User.objects.create_user(username="provider", role=Role.MANAGER)
-    fields = {"manager": provider, "moderation_status": ModerationStatus.APPROVED}
+    fields = {
+        "manager": provider,
+        "moderation_status": ModerationStatus.APPROVED,
+        "status": ResourceStatus.ARCHIVED,
+    }
     matches = [listing_factory(**fields) for _ in range(3)]
     listing_factory(manager=provider)
     listing_factory(kind=ResourceKind.HOTEL_ROOM, **fields)
@@ -22,6 +26,7 @@ def test_resource_list_filters_and_counts_before_pagination(listing_factory):
     listing_factory(name="Lecture hall", **fields)
 
     count, listings = resource_list(
+        status=ResourceStatus.ARCHIVED,
         moderation_status=ModerationStatus.APPROVED,
         category=ResourceKind.UNIVERSITY_ROOM,
         provider=provider.pk,

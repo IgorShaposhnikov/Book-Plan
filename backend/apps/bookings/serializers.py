@@ -1,7 +1,14 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.bookings.models import Booking, BookingStatus, ModerationStatus, Resource, ResourceKind
+from apps.bookings.models import (
+    Booking,
+    BookingStatus,
+    ModerationStatus,
+    Resource,
+    ResourceKind,
+    ResourceStatus,
+)
 
 
 class BookingCreateSerializer(serializers.Serializer):
@@ -49,6 +56,7 @@ class BookingReadSerializer(serializers.ModelSerializer):
 class AdminListingQuerySerializer(serializers.Serializer):
     """Класс, проверяющий параметры фильтрации и пагинации объявлений"""
 
+    status = serializers.ChoiceField(choices=ResourceStatus.choices, required=False)
     moderation_status = serializers.ChoiceField(choices=ModerationStatus.choices, required=False)
     category = serializers.ChoiceField(choices=ResourceKind.choices, required=False)
     provider = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
@@ -68,5 +76,13 @@ class AdminListingReadSerializer(serializers.ModelSerializer):
         """Класс, задающий поля объявления в ответе API"""
 
         model = Resource
-        fields = ("id", "title", "category", "provider", "moderation_status", "created_at")
+        fields = (
+            "id",
+            "title",
+            "category",
+            "provider",
+            "status",
+            "moderation_status",
+            "created_at",
+        )
         read_only_fields = fields
