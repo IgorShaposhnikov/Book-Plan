@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
@@ -6,7 +7,7 @@ from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
-from apps.bookings.models import ModerationStatus, ResourceKind, ResourceStatus
+from apps.bookings.models import ModerationStatus, Resource, ResourceKind, ResourceStatus
 
 pytestmark = pytest.mark.django_db
 LISTINGS_URL = "/api/v1/admin/listings/"
@@ -22,7 +23,9 @@ def admin_client() -> APIClient:
     return client
 
 
-def test_admin_listing_filters_can_be_combined(admin_client, listing_factory):
+def test_admin_listing_filters_can_be_combined(
+    admin_client: APIClient, listing_factory: Callable[..., Resource]
+) -> None:
     """Функция, проверяющая совместную фильтрацию и поля ответа API"""
 
     provider = User.objects.create_user(username="provider", role=Role.MANAGER)
@@ -66,7 +69,9 @@ def test_admin_listing_filters_can_be_combined(admin_client, listing_factory):
     assert parse_datetime(listing["created_at"]) == match.created_at
 
 
-def test_admin_listing_distinguishes_lifecycle_statuses(admin_client, listing_factory):
+def test_admin_listing_distinguishes_lifecycle_statuses(
+    admin_client: APIClient, listing_factory: Callable[..., Resource]
+) -> None:
     """Функция, проверяющая различение действующих и архивных объявлений в списке"""
 
     active = listing_factory()
@@ -83,7 +88,9 @@ def test_admin_listing_distinguishes_lifecycle_statuses(admin_client, listing_fa
         assert [row["id"] for row in response["results"]] == [resource.pk]
 
 
-def test_admin_listing_paginates_in_stable_creation_order(admin_client, listing_factory):
+def test_admin_listing_paginates_in_stable_creation_order(
+    admin_client: APIClient, listing_factory: Callable[..., Resource]
+) -> None:
     """Функция, проверяющая порядок и отсутствие повторов на страницах списка"""
 
     now = timezone.now()
@@ -100,6 +107,22 @@ def test_admin_listing_paginates_in_stable_creation_order(admin_client, listing_
     assert [row["id"] for row in page_two["results"]] == [older.pk]
     assert page_two["results"][0]["provider"] is None
     assert beyond["results"] == []
+    assert admin_client.get(LISTINGS_URL, {"page": 10**30}).json()["results"] == []
+
+
+def test_admin_listing_defaults_to_twenty_results(
+    admin_client: APIClient, listing_factory: Callable[..., Resource]
+) -> None:
+    """Функция, проверяющая стандартный размер страницы списка объявлений"""
+
+    for _ in range(21):
+        listing_factory()
+
+    response = admin_client.get(LISTINGS_URL)
+
+    assert response.status_code == 200
+    assert response.data["count"] == 21
+    assert len(response.data["results"]) == 20
 
 
 @pytest.mark.parametrize(

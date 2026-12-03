@@ -8,8 +8,21 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.selectors import user_get_display_name
-from apps.bookings.models import BookingStatus, Category, ResourceKind
-from apps.bookings.selectors import booking_get, booking_list, category_get, category_list
+from apps.bookings.models import (
+    BookingStatus,
+    Category,
+    ModerationStatus,
+    Resource,
+    ResourceKind,
+    ResourceStatus,
+)
+from apps.bookings.selectors import (
+    booking_get,
+    booking_list,
+    category_get,
+    category_list,
+    resource_list,
+)
 from apps.bookings.services import category_create, category_delete, category_update
 from apps.common.pagination import MAX_DB_ID, PaginationInputSerializer, paginated_response_data
 
@@ -146,6 +159,62 @@ class BookingDetailApi(APIView):
         if booking is None:
             raise NotFound()
         return Response(self.OutputSerializer(booking).data)
+
+
+class ListingListApi(APIView):
+    """Класс, возвращающий администратору список объявлений"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(PaginationInputSerializer):
+        """Класс, проверяющий фильтры и параметры страницы объявлений"""
+
+        status = serializers.ChoiceField(choices=ResourceStatus.choices, required=False)
+        moderation_status = serializers.ChoiceField(
+            choices=ModerationStatus.choices, required=False
+        )
+        category = serializers.ChoiceField(choices=ResourceKind.choices, required=False)
+        provider = serializers.IntegerField(min_value=1, max_value=MAX_DB_ID, required=False)
+        search = serializers.CharField(allow_blank=True, max_length=255, default="")
+
+    class OutputSerializer(serializers.ModelSerializer):
+        """Класс, представляющий объявление в административном списке"""
+
+        title = serializers.CharField(source="name", read_only=True)
+        category = serializers.CharField(source="kind", read_only=True)
+        provider = serializers.IntegerField(source="manager_id", read_only=True, allow_null=True)
+
+        class Meta:
+            """Класс, задающий поля объявления в ответе"""
+
+            model = Resource
+            fields = (
+                "id",
+                "title",
+                "category",
+                "provider",
+                "status",
+                "moderation_status",
+                "created_at",
+            )
+            read_only_fields = fields
+
+    def get(self, request: Request) -> Response:
+        """Метод, возвращающий страницу объявлений с проверенными фильтрами"""
+
+        query = self.InputSerializer(data=request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        params = query.validated_data
+        page = params.pop("page")
+        page_size = params.pop("page_size")
+        return Response(
+            paginated_response_data(
+                queryset=resource_list(**params),
+                serializer_class=self.OutputSerializer,
+                page=page,
+                page_size=page_size,
+            )
+        )
 
 
 class ObjectIdSerializer(serializers.Serializer):

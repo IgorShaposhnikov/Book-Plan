@@ -25,3 +25,7 @@
 Неверные параметры дают `400 VALIDATION_ERROR`, отсутствие аутентификации —
 `403 UNAUTHORIZED`, отсутствие активной роли администратора — `403 ACCESS_DENIED`.
 Остальные HTTP-методы возвращают `405 METHOD_NOT_ALLOWED`.
+
+Операция реализована классом `ListingListApi` в `apps.bookings.apis` с вложенными
+сериализаторами запроса и ответа. `resource_list` возвращает `QuerySet`; разбиение
+на страницы выполняет `apps.common.pagination.paginated_response_data`.

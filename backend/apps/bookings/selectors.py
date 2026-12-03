@@ -13,10 +13,8 @@ def resource_list(
     category: str | None = None,
     provider: int | None = None,
     search: str = "",
-    page: int = 1,
-    page_size: int = 20,
-) -> tuple[int, QuerySet[Resource]]:
-    """Функция, возвращающая количество найденных объявлений и выбранную страницу"""
+) -> QuerySet[Resource]:
+    """Функция, выбирающая объявления по фильтрам в порядке даты создания"""
 
     resources = Resource.objects.order_by("-created_at", "-pk")
     if status is not None:
@@ -30,11 +28,7 @@ def resource_list(
     if search:
         resources = resources.filter(name__icontains=search)
 
-    count = resources.count()
-    start = (page - 1) * page_size
-    if start >= count:
-        return count, resources.none()
-    return count, resources[start : start + page_size]
+    return resources
 
 
 def _day_start(*, day: date) -> datetime:

@@ -9,8 +9,9 @@ from apps.bookings.apis import (
     CategoryDetailApi,
     CategoryListApi,
     CategoryUpdateApi,
+    ListingListApi,
 )
-from apps.bookings.views import AdminListingListApi, BookingViewSet
+from apps.bookings.views import BookingViewSet
 from apps.common.apis import api_methods
 
 router = SimpleRouter()
@@ -23,7 +24,7 @@ urlpatterns = [
         BookingDetailApi.as_view(),
         name="admin-booking-detail",
     ),
-    path("admin/listings/", AdminListingListApi.as_view(), name="admin-listing-list"),
+    path("admin/listings/", ListingListApi.as_view(), name="admin-listing-list"),
     path(
         "admin/categories/",
         api_methods(methods={"GET": CategoryListApi, "POST": CategoryCreateApi}),

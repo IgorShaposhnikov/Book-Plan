@@ -211,3 +211,4 @@ Book-Plan/
 
 - [API пользователей для администратора](docs/api-users.md)
 - [API категорий для администратора](docs/api-admin-categories.md)
+- [API объявлений для администратора](docs/api-admin-listings.md)
