@@ -369,24 +369,17 @@ class CategoryDeleteApi(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class ReferenceListCreateApi(APIView):
-    """Класс, предоставляющий список и создание значений справочников"""
+class ReferenceListApi(APIView):
+    """Класс, предоставляющий список значений справочников"""
 
     permission_classes = [IsAuthenticated, IsAdminRole]
 
-    class FilterSerializer(PaginationInputSerializer):
+    class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий тип справочника и параметры страницы"""
 
         type = serializers.ChoiceField(
             source="reference_type", choices=ReferenceType.choices, required=False
         )
-
-    class InputSerializer(serializers.Serializer):
-        """Класс, проверяющий свойства значения справочника"""
-
-        type = serializers.ChoiceField(source="reference_type", choices=ReferenceType.choices)
-        value = serializers.CharField(max_length=255)
-        is_active = serializers.BooleanField(default=True)
 
     class OutputSerializer(serializers.ModelSerializer):
         """Класс, представляющий значение справочника в ответе API"""
@@ -401,7 +394,7 @@ class ReferenceListCreateApi(APIView):
     def get(self, request: Request) -> Response:
         """Метод, возвращающий страницу значений с фильтром по типу справочника"""
 
-        query = self.FilterSerializer(data=request.query_params.dict())
+        query = self.InputSerializer(data=request.query_params.dict())
         query.is_valid(raise_exception=True)
         params = query.validated_data
         return Response(
@@ -413,6 +406,22 @@ class ReferenceListCreateApi(APIView):
             )
         )
 
+
+class ReferenceCreateApi(APIView):
+    """Класс, создающий значение справочника по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(serializers.Serializer):
+        """Класс, проверяющий свойства создаваемого значения справочника"""
+
+        type = serializers.ChoiceField(source="reference_type", choices=ReferenceType.choices)
+        value = serializers.CharField(max_length=255)
+        is_active = serializers.BooleanField(default=True)
+
+    class OutputSerializer(ReferenceListApi.OutputSerializer):
+        """Класс, представляющий созданное значение справочника"""
+
     def post(self, request: Request) -> Response:
         """Метод, создающий значение справочника с проверенными свойствами"""
 
@@ -422,12 +431,16 @@ class ReferenceListCreateApi(APIView):
         return Response(self.OutputSerializer(reference).data, status=status.HTTP_201_CREATED)
 
 
-class ReferenceDetailApi(APIView):
-    """Класс, предоставляющий изменение и удаление значения справочника"""
+class ReferenceUpdateApi(APIView):
+    """Класс, изменяющий значение справочника по запросу администратора"""
 
     permission_classes = [IsAuthenticated, IsAdminRole]
-    InputSerializer = ReferenceListCreateApi.InputSerializer
-    OutputSerializer = ReferenceListCreateApi.OutputSerializer
+
+    class InputSerializer(ReferenceCreateApi.InputSerializer):
+        """Класс, проверяющий изменяемые свойства значения справочника"""
+
+    class OutputSerializer(ReferenceListApi.OutputSerializer):
+        """Класс, представляющий изменённое значение справочника"""
 
     def patch(self, request: Request, reference_id: str) -> Response:
         """Метод, изменяющий переданные свойства значения справочника"""
@@ -442,11 +455,22 @@ class ReferenceDetailApi(APIView):
             raise NotFound() from exc
         return Response(self.OutputSerializer(reference).data)
 
+
+class ReferenceDeleteApi(APIView):
+    """Класс, удаляющий значение справочника по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(ObjectIdSerializer):
+        """Класс, проверяющий идентификатор удаляемого значения справочника"""
+
     def delete(self, request: Request, reference_id: str) -> Response:
         """Метод, удаляющий неиспользуемое значение справочника"""
 
+        serializer = self.InputSerializer(data={"id": reference_id})
+        serializer.is_valid(raise_exception=True)
         try:
-            reference_delete(reference_id=_object_id(reference_id))
+            reference_delete(reference_id=serializer.validated_data["id"])
         except Reference.DoesNotExist as exc:
             raise NotFound() from exc
         return Response(status=status.HTTP_204_NO_CONTENT)

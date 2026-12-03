@@ -10,8 +10,10 @@ from apps.bookings.apis import (
     CategoryListApi,
     CategoryUpdateApi,
     ListingListApi,
-    ReferenceDetailApi,
-    ReferenceListCreateApi,
+    ReferenceCreateApi,
+    ReferenceDeleteApi,
+    ReferenceListApi,
+    ReferenceUpdateApi,
 )
 from apps.bookings.views import BookingViewSet
 from apps.common.apis import api_methods
@@ -20,10 +22,14 @@ router = SimpleRouter()
 router.register("bookings", BookingViewSet, basename="booking")
 
 urlpatterns = [
-    path("admin/references/", ReferenceListCreateApi.as_view(), name="admin-reference-list"),
+    path(
+        "admin/references/",
+        api_methods(methods={"GET": ReferenceListApi, "POST": ReferenceCreateApi}),
+        name="admin-reference-list",
+    ),
     path(
         "admin/references/<str:reference_id>/",
-        ReferenceDetailApi.as_view(),
+        api_methods(methods={"PATCH": ReferenceUpdateApi, "DELETE": ReferenceDeleteApi}),
         name="admin-reference-detail",
     ),
     path("admin/bookings/", BookingListApi.as_view(), name="admin-booking-list"),
