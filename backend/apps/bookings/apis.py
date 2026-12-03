@@ -13,6 +13,7 @@ from apps.bookings.models import (
     Category,
     ModerationStatus,
     Reference,
+    ReferenceType,
     Resource,
     ResourceKind,
     ResourceStatus,
@@ -373,17 +374,17 @@ class ReferenceListCreateApi(APIView):
 
     permission_classes = [IsAuthenticated, IsAdminRole]
 
-    class FilterSerializer(serializers.Serializer):
+    class FilterSerializer(PaginationInputSerializer):
         """Класс, проверяющий тип справочника и параметры страницы"""
 
-        type = serializers.CharField(source="reference_type", max_length=64, required=False)
-        page = serializers.IntegerField(min_value=1, default=1)
-        page_size = serializers.IntegerField(min_value=1, max_value=100, default=20)
+        type = serializers.ChoiceField(
+            source="reference_type", choices=ReferenceType.choices, required=False
+        )
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий свойства значения справочника"""
 
-        type = serializers.CharField(source="reference_type", max_length=64)
+        type = serializers.ChoiceField(source="reference_type", choices=ReferenceType.choices)
         value = serializers.CharField(max_length=255)
         is_active = serializers.BooleanField(default=True)
 
@@ -403,14 +404,13 @@ class ReferenceListCreateApi(APIView):
         query = self.FilterSerializer(data=request.query_params.dict())
         query.is_valid(raise_exception=True)
         params = query.validated_data
-        count, references = reference_list(**params)
         return Response(
-            {
-                "count": count,
-                "page": params["page"],
-                "page_size": params["page_size"],
-                "results": self.OutputSerializer(references, many=True).data,
-            }
+            paginated_response_data(
+                queryset=reference_list(reference_type=params.get("reference_type")),
+                serializer_class=self.OutputSerializer,
+                page=params["page"],
+                page_size=params["page_size"],
+            )
         )
 
     def post(self, request: Request) -> Response:
@@ -434,13 +434,19 @@ class ReferenceDetailApi(APIView):
 
         serializer = self.InputSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        reference = reference_update(
-            reference_id=_object_id(reference_id), **serializer.validated_data
-        )
+        try:
+            reference = reference_update(
+                reference_id=_object_id(reference_id), **serializer.validated_data
+            )
+        except Reference.DoesNotExist as exc:
+            raise NotFound() from exc
         return Response(self.OutputSerializer(reference).data)
 
     def delete(self, request: Request, reference_id: str) -> Response:
         """Метод, удаляющий неиспользуемое значение справочника"""
 
-        reference_delete(reference_id=_object_id(reference_id))
+        try:
+            reference_delete(reference_id=_object_id(reference_id))
+        except Reference.DoesNotExist as exc:
+            raise NotFound() from exc
         return Response(status=status.HTTP_204_NO_CONTENT)

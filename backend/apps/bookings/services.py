@@ -171,41 +171,49 @@ def category_delete(*, category_id: int) -> None:
     category.delete()
 
 
+def _reference_save(*, reference: Reference) -> Reference:
+    """Функция, сохраняющая значение справочника с проверкой уникальности при гонке"""
+
+    try:
+        with transaction.atomic():
+            reference.full_clean()
+            reference.save()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+        if constraint == "reference_type_value_unique":
+            raise ValidationError(
+                {"value": ["This value already exists in the selected reference type."]}
+            ) from exc
+        raise
+    return reference
+
+
 def reference_create(*, reference_type: str, value: str, is_active: bool = True) -> Reference:
     """Функция, создающая значение указанного справочника"""
 
-    reference = Reference(type=reference_type, value=value, is_active=is_active)
-    reference.full_clean()
-    reference.save()
-    return reference
+    return _reference_save(
+        reference=Reference(type=reference_type, value=value, is_active=is_active)
+    )
 
 
 @transaction.atomic
 def reference_update(*, reference_id: int, **fields: object) -> Reference:
     """Функция, изменяющая переданные свойства значения справочника"""
 
-    try:
-        reference = Reference.objects.select_for_update().get(pk=reference_id)
-    except Reference.DoesNotExist as exc:
-        raise NotFound() from exc
+    reference = Reference.objects.select_for_update().get(pk=reference_id)
     if "reference_type" in fields:
         reference.type = fields["reference_type"]
     for field in ("value", "is_active"):
         if field in fields:
             setattr(reference, field, fields[field])
-    reference.full_clean()
-    reference.save()
-    return reference
+    return _reference_save(reference=reference)
 
 
 @transaction.atomic
 def reference_delete(*, reference_id: int) -> None:
     """Функция, удаляющая значение справочника при отсутствии связей с ресурсами"""
 
-    try:
-        reference = Reference.objects.select_for_update().get(pk=reference_id)
-    except Reference.DoesNotExist as exc:
-        raise NotFound() from exc
+    reference = Reference.objects.select_for_update().get(pk=reference_id)
     count = reference.resources.count()
     if count:
         raise ReferenceInUse(

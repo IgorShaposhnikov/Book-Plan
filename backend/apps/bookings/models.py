@@ -67,10 +67,17 @@ class Category(BaseModel):
         return self.name
 
 
+class ReferenceType(models.TextChoices):
+    """Класс, перечисляющий допустимые типы базовых справочников"""
+
+    LOCATION_TYPE = "location_type", "Тип помещения"
+    EQUIPMENT_UNIT = "equipment_unit", "Единица оборудования"
+
+
 class Reference(BaseModel):
     """Класс, описывающий значение базового справочника"""
 
-    type = models.CharField(max_length=64, db_index=True)
+    type = models.CharField(max_length=64, db_index=True, choices=ReferenceType.choices)
     value = models.CharField(max_length=255)
     is_active = models.BooleanField(default=True)
 
@@ -79,6 +86,10 @@ class Reference(BaseModel):
 
         ordering = ("type", "value", "pk")
         constraints = [
+            models.UniqueConstraint(fields=("type", "value"), name="reference_type_value_unique"),
+            models.CheckConstraint(
+                condition=Q(type__in=ReferenceType.values), name="reference_type_valid"
+            ),
             models.CheckConstraint(condition=Q(type__regex=r"\S"), name="reference_type_not_blank"),
             models.CheckConstraint(
                 condition=Q(value__regex=r"\S"), name="reference_value_not_blank"
