@@ -27,7 +27,7 @@ def category() -> Category:
 def test_category_crud(admin_client: APIClient) -> None:
     """Функция, проверяющая создание, список, карточку, изменение и удаление категории"""
 
-    created = admin_client.post(URL, {"name": "Rooms", "slug": "rooms"}, format="json")
+    created = admin_client.post(URL, {"name": "Rooms", "slug": "Rooms"}, format="json")
     assert created.status_code == 201
     assert created.json() == {
         "id": created.data["id"],
@@ -58,9 +58,11 @@ def test_category_duplicate_slug_is_rejected_on_create_and_update(
     """Функция, проверяющая уникальность slug и сохранность данных при ошибке изменения"""
 
     other = Category.objects.create(name="Tables", slug="tables")
-    created = admin_client.post(URL, {"name": "Duplicate", "slug": category.slug}, format="json")
+    created = admin_client.post(
+        URL, {"name": "Duplicate", "slug": category.slug.upper()}, format="json"
+    )
     changed = admin_client.patch(
-        f"{URL}{other.pk}/", {"name": "Changed", "slug": category.slug}, format="json"
+        f"{URL}{other.pk}/", {"name": "Changed", "slug": category.slug.upper()}, format="json"
     )
     for response in (created, changed):
         assert response.status_code == 400
@@ -70,6 +72,27 @@ def test_category_duplicate_slug_is_rejected_on_create_and_update(
     other.refresh_from_db()
     assert other.name == "Tables"
     assert other.slug == "tables"
+
+
+def test_category_update_normalizes_slug(admin_client: APIClient, category: Category) -> None:
+    """Функция, проверяющая сохранение изменённого slug в нижнем регистре"""
+
+    response = admin_client.patch(f"{URL}{category.pk}/", {"slug": "Hotel-Rooms"}, format="json")
+
+    assert response.status_code == 200
+    assert response.data["slug"] == "hotel-rooms"
+    category.refresh_from_db()
+    assert category.slug == "hotel-rooms"
+
+
+@pytest.mark.parametrize("params", [{"page": 0}, {"page_size": 0}, {"page_size": 101}])
+def test_category_rejects_invalid_pagination(admin_client: APIClient, params: dict) -> None:
+    """Функция, проверяющая ограничения общей пагинации в API категорий"""
+
+    response = admin_client.get(URL, params)
+
+    assert response.status_code == 400
+    assert response.data["code"] == "VALIDATION_ERROR"
 
 
 @pytest.mark.parametrize("slug", ["bad slug", "bad/slug", "категория", "", "x" * 256])

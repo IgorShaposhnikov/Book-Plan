@@ -112,6 +112,7 @@ def cancel_booking(*, user: User, booking_id: int) -> Booking:
 def _category_save(*, category: Category) -> Category:
     """Функция, сохраняющая категорию и обрабатывающая одновременное создание одинаковых slug"""
 
+    category.slug = category.slug.lower()
     try:
         with transaction.atomic():
             category.full_clean()
@@ -138,10 +139,7 @@ def category_create(
 def category_update(*, category_id: int, **fields: object) -> Category:
     """Функция, изменяющая переданные свойства категории"""
 
-    try:
-        category = Category.objects.select_for_update().get(pk=category_id)
-    except Category.DoesNotExist as exc:
-        raise NotFound() from exc
+    category = Category.objects.select_for_update().get(pk=category_id)
     for field in ("name", "slug", "description", "is_active"):
         if field in fields:
             setattr(category, field, fields[field])
@@ -152,10 +150,7 @@ def category_update(*, category_id: int, **fields: object) -> Category:
 def category_delete(*, category_id: int) -> None:
     """Функция, удаляющая категорию при отсутствии активных объявлений"""
 
-    try:
-        category = Category.objects.select_for_update().get(pk=category_id)
-    except Category.DoesNotExist as exc:
-        raise NotFound() from exc
+    category = Category.objects.select_for_update().get(pk=category_id)
     count = category.resources.filter(is_active=True).count()
     if count:
         raise CategoryInUse(

@@ -151,7 +151,7 @@ class BookingDetailApi(APIView):
 class ObjectIdSerializer(serializers.Serializer):
     """Класс, проверяющий идентификатор объекта из адреса запроса"""
 
-    id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    id = serializers.IntegerField(min_value=1, max_value=MAX_DB_ID)
 
 
 def _object_id(value: str) -> int:
@@ -167,12 +167,10 @@ class CategoryListCreateApi(APIView):
 
     permission_classes = [IsAuthenticated, IsAdminRole]
 
-    class FilterSerializer(serializers.Serializer):
+    class FilterSerializer(PaginationInputSerializer):
         """Класс, проверяющий параметры поиска и пагинации категорий"""
 
         search = serializers.CharField(max_length=255, allow_blank=True, default="")
-        page = serializers.IntegerField(min_value=1, default=1)
-        page_size = serializers.IntegerField(min_value=1, max_value=100, default=20)
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий свойства создаваемой или изменяемой категории"""
@@ -198,14 +196,13 @@ class CategoryListCreateApi(APIView):
         query = self.FilterSerializer(data=request.query_params.dict())
         query.is_valid(raise_exception=True)
         params = query.validated_data
-        count, categories = category_list(**params)
         return Response(
-            {
-                "count": count,
-                "page": params["page"],
-                "page_size": params["page_size"],
-                "results": self.OutputSerializer(categories, many=True).data,
-            }
+            paginated_response_data(
+                queryset=category_list(search=params["search"]),
+                serializer_class=self.OutputSerializer,
+                page=params["page"],
+                page_size=params["page_size"],
+            )
         )
 
     def post(self, request: Request) -> Response:
@@ -237,11 +234,19 @@ class CategoryDetailApi(APIView):
 
         serializer = self.InputSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        category = category_update(category_id=_object_id(category_id), **serializer.validated_data)
+        try:
+            category = category_update(
+                category_id=_object_id(category_id), **serializer.validated_data
+            )
+        except Category.DoesNotExist as exc:
+            raise NotFound() from exc
         return Response(self.OutputSerializer(category).data)
 
     def delete(self, request: Request, category_id: str) -> Response:
         """Метод, удаляющий неиспользуемую категорию"""
 
-        category_delete(category_id=_object_id(category_id))
+        try:
+            category_delete(category_id=_object_id(category_id))
+        except Category.DoesNotExist as exc:
+            raise NotFound() from exc
         return Response(status=status.HTTP_204_NO_CONTENT)
