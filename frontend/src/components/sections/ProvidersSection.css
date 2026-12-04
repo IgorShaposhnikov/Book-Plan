@@ -1,7 +1,3 @@
-/**
- * Providers rows: bordered list items with number, title and description.
- */
-
 .providers {
   display: grid;
   gap: 8px;

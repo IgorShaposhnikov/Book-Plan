@@ -1,7 +1,3 @@
-/**
- * Footer — brand, short navigation and a tagline.
- */
-
 import { FOOTER_LINKS } from '../../data/navigation'
 import Logo from '../ui/Logo'
 import './Footer.css'

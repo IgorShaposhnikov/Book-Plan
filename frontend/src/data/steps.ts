@@ -1,8 +1,3 @@
-/**
- * "Как забронировать" — three-step flow.
- * Keep the copy short: the layout is a 3-column grid on desktop.
- */
-
 import type { BookingStep } from '../types'
 
 export const BOOKING_STEPS: BookingStep[] = [

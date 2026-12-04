@@ -1,16 +1,6 @@
-/**
- * Elements for the "Частые вопросы" (FAQ) section.
- *
- * Each item has a question and an answer. Only one answer is visible at a
- * time: opening a new question closes the previous one.
- */
-
 export interface FAQItem {
-  /** Stable identifier, used to track which item is open. */
   id: string
-  /** Question shown in the accordion header. */
   question: string
-  /** Answer shown when the item is open. */
   answer: string
 }
 

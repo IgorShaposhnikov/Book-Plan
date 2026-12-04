@@ -1,11 +1,3 @@
-/**
- * "Категории" section content.
- *
- * The featured card is intentionally larger than the other two, so it has its
- * own type. `title` / `text` are arrays of lines — each entry is rendered on
- * a separate line (line breaks are part of the design).
- */
-
 import type { Category, FeaturedCategory } from '../types'
 
 export const FEATURED_CATEGORY: FeaturedCategory = {

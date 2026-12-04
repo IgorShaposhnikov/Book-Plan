@@ -1,7 +1,3 @@
-/**
- * How-it-works styles: 3 equal columns, each with a hairline on top.
- */
-
 .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

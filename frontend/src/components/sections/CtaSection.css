@@ -1,8 +1,3 @@
-/**
- * Final CTA styles: dark green panel on a white section.
- * `.section--cta` removes the top padding so it sits close to the section above.
- */
-
 .section--cta {
   padding-top: 0;
 }

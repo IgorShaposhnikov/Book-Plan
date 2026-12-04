@@ -1,8 +1,3 @@
-/**
- * EventsSection — "Для мероприятий" callout with the plan preview card.
- * Design: block 05 of the desktop layout.
- */
-
 import { EVENT_PLAN } from '../../data/eventPlan'
 import Lines from '../ui/Lines'
 import './EventsSection.css'
