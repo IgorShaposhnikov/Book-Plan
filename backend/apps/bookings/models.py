@@ -16,6 +16,9 @@ class ResourceKind(models.TextChoices):
     HOTEL_ROOM = "HOTEL_ROOM", "Номер отеля"
 
 
+REJECTION_REASON_MAX_LENGTH = 1000
+
+
 class ModerationStatus(models.TextChoices):
     """Класс, перечисляющий этапы модерации объявления: ожидание, одобрение, отказ, скрытие"""
 
@@ -194,6 +197,49 @@ class Resource(BaseModel):
         """Метод, возвращающий название ресурса"""
 
         return self.name
+
+
+class ResourceModerationLog(BaseModel):
+    """Класс, сохраняющий историю решений по объявлению"""
+
+    resource_id = models.PositiveBigIntegerField()
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="listing_moderation_actions",
+    )
+    previous_status = models.CharField(max_length=16, choices=ModerationStatus.choices)
+    moderation_status = models.CharField(max_length=16, choices=ModerationStatus.choices)
+    rejection_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        """Класс, задающий порядок, индекс и допустимые статусы журнала модерации"""
+
+        ordering = ("created_at", "pk")
+        indexes = [
+            models.Index(fields=("resource_id", "created_at"), name="resource_mod_log_resource_idx")
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(previous_status__in=ModerationStatus.values),
+                name="resource_moderation_log_previous_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    moderation_status__in=[
+                        ModerationStatus.APPROVED,
+                        ModerationStatus.REJECTED,
+                        ModerationStatus.HIDDEN,
+                    ]
+                ),
+                name="resource_moderation_log_status_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Метод, возвращающий объявление и переход статуса модерации"""
+
+        return f"{self.resource_id}: {self.previous_status} -> {self.moderation_status}"
 
 
 class Booking(BaseModel):

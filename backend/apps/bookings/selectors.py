@@ -64,6 +64,12 @@ def catalog_resource_list(*, category: str | None = None, search: str = "") -> Q
     return resource_list(category=category, search=search).filter(_bookable_filter())
 
 
+def resource_get(*, resource_id: int) -> Resource | None:
+    """Функция, возвращающая объявление по идентификатору при его наличии"""
+
+    return Resource.objects.filter(pk=resource_id).first()
+
+
 def _day_start(*, day: date) -> datetime:
     """Функция, возвращающая начало указанного дня в часовом поясе проекта"""
 
