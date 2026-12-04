@@ -5,7 +5,7 @@ from apps.accounts.models import Role
 
 
 class HasActiveRole(BasePermission):
-    """Класс, разрешающий доступ активному пользователю с ролью, заданной в подклассе"""
+    """Класс, разрешающий доступ активному аутентифицированному пользователю с ролью из подкласса"""
 
     required_role: Role
 

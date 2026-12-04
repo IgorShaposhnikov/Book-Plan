@@ -1,7 +1,7 @@
 from datetime import datetime
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -25,15 +25,28 @@ from apps.bookings.selectors import bookable_resource_list
 
 
 def _is_overlap_constraint_error(exc: IntegrityError) -> bool:
+    """Функция, определяющая, что база данных отклонила запись из-за пересечения броней"""
+
     cause = exc.__cause__
     diag = getattr(cause, "diag", None)
     constraint_name = getattr(diag, "constraint_name", None)
     return constraint_name == "booking_no_overlap" or "booking_no_overlap" in str(exc)
 
 
-def create_booking(
+def _booking_full_clean(*, booking: Booking) -> None:
+    """Функция, проверяющая модель брони перед записью и превращающая ошибку в ошибку API"""
+
+    try:
+        booking.full_clean()
+    except DjangoValidationError as exc:
+        raise BookingValidationError("Booking data is invalid.") from exc
+
+
+def booking_create(
     *, user: User, resource: Resource, start_at: datetime, end_at: datetime, guests: int
 ) -> Booking:
+    """Функция, создающая подтверждённую бронь доступного ресурса без пересечений по времени"""
+
     if timezone.is_naive(start_at) or timezone.is_naive(end_at):
         raise BookingValidationError("Dates must include a timezone.")
 
@@ -75,7 +88,7 @@ def create_booking(
             if overlap_exists:
                 raise BookingConflict("Resource is already booked for this time slot.")
 
-            return Booking.objects.create(
+            booking = Booking(
                 resource=locked_resource,
                 user=user,
                 start_at=start_at,
@@ -83,17 +96,18 @@ def create_booking(
                 guests=guests,
                 status=BookingStatus.CONFIRMED,
             )
+            _booking_full_clean(booking=booking)
+            booking.save()
+            return booking
     except IntegrityError as exc:
         if _is_overlap_constraint_error(exc):
             raise BookingConflict("Resource is already booked for this time slot.") from exc
         raise
 
 
-def list_user_bookings(*, user: User) -> QuerySet[Booking]:
-    return Booking.objects.filter(user=user).select_related("resource").order_by("-start_at", "-pk")
+def booking_cancel(*, user: User, booking_id: int) -> Booking:
+    """Функция, отменяющая действующую бронь её владельца"""
 
-
-def cancel_booking(*, user: User, booking_id: int) -> Booking:
     with transaction.atomic():
         try:
             booking = (
@@ -114,6 +128,7 @@ def cancel_booking(*, user: User, booking_id: int) -> Booking:
             )
 
         booking.status = BookingStatus.CANCELLED
+        _booking_full_clean(booking=booking)
         booking.save(update_fields=["status", "updated_at"])
         return booking
 

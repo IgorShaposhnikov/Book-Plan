@@ -21,8 +21,8 @@ from apps.bookings.models import (
 from apps.bookings.selectors import (
     booking_get,
     booking_list,
-    category_get,
     catalog_resource_list,
+    category_get,
     category_list,
     reference_list,
     resource_list,
@@ -69,7 +69,7 @@ class BookingPeriodSerializer(serializers.Serializer):
 class BookingListApi(APIView):
     """Класс, возвращающий администратору список всех броней платформы только для чтения"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий параметры фильтрации, сортировки и пагинации броней"""
@@ -135,7 +135,7 @@ class BookingListApi(APIView):
 class BookingDetailApi(APIView):
     """Класс, возвращающий администратору карточку брони по идентификатору"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор брони из адреса запроса"""
@@ -175,7 +175,7 @@ class BookingDetailApi(APIView):
 class ListingListApi(APIView):
     """Класс, возвращающий администратору список объявлений"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий фильтры и параметры страницы объявлений"""
@@ -273,7 +273,7 @@ class CatalogListingListApi(APIView):
 class ProviderListingListApi(APIView):
     """Класс, возвращающий поставщику его объявления во всех статусах"""
 
-    permission_classes = [IsAuthenticated, IsManagerRole]
+    permission_classes = [IsManagerRole]
     InputSerializer = CatalogListingListApi.InputSerializer
 
     class OutputSerializer(CatalogListingListApi.OutputSerializer):
@@ -327,7 +327,7 @@ def _object_id(value: str) -> int:
 class CategoryListApi(APIView):
     """Класс, предоставляющий список категорий администратору"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий параметры поиска и пагинации категорий"""
@@ -363,7 +363,7 @@ class CategoryListApi(APIView):
 class CategoryCreateApi(APIView):
     """Класс, создающий категорию по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий свойства создаваемой категории"""
@@ -388,7 +388,7 @@ class CategoryCreateApi(APIView):
 class CategoryDetailApi(APIView):
     """Класс, предоставляющий просмотр категории"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор запрошенной категории"""
@@ -410,7 +410,7 @@ class CategoryDetailApi(APIView):
 class CategoryUpdateApi(APIView):
     """Класс, изменяющий категорию по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(CategoryCreateApi.InputSerializer):
         """Класс, проверяющий изменяемые свойства категории"""
@@ -435,7 +435,7 @@ class CategoryUpdateApi(APIView):
 class CategoryDeleteApi(APIView):
     """Класс, удаляющий категорию по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор удаляемой категории"""
@@ -455,7 +455,7 @@ class CategoryDeleteApi(APIView):
 class ReferenceListApi(APIView):
     """Класс, предоставляющий список значений справочников"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий тип справочника и параметры страницы"""
@@ -493,7 +493,7 @@ class ReferenceListApi(APIView):
 class ReferenceCreateApi(APIView):
     """Класс, создающий значение справочника по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий свойства создаваемого значения справочника"""
@@ -517,7 +517,7 @@ class ReferenceCreateApi(APIView):
 class ReferenceUpdateApi(APIView):
     """Класс, изменяющий значение справочника по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ReferenceCreateApi.InputSerializer):
         """Класс, проверяющий изменяемые свойства значения справочника"""
@@ -542,7 +542,7 @@ class ReferenceUpdateApi(APIView):
 class ReferenceDeleteApi(APIView):
     """Класс, удаляющий значение справочника по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор удаляемого значения справочника"""

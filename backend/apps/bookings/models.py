@@ -17,6 +17,8 @@ class ResourceKind(models.TextChoices):
 
 
 class ModerationStatus(models.TextChoices):
+    """Класс, перечисляющий этапы модерации объявления: ожидание, одобрение, отказ, скрытие"""
+
     PENDING = "PENDING", "На модерации"
     APPROVED = "APPROVED", "Одобрено"
     REJECTED = "REJECTED", "Отклонено"
@@ -143,7 +145,10 @@ class Resource(BaseModel):
     )
 
     class Meta:
-        """Класс, задающий правила таблицы ресурсов, которые проверяет сама база данных"""
+        """Класс, задающий правила таблицы ресурсов, которые проверяет сама база данных
+
+        Существующие и автоматически одобренные объявления могут не иметь модератора
+        """
 
         constraints = [
             models.CheckConstraint(
@@ -172,7 +177,6 @@ class Resource(BaseModel):
                         ~Q(moderation_status=ModerationStatus.PENDING)
                         & Q(moderated_at__isnull=False, moderated_by__isnull=False)
                     )
-                    # Existing and automatically approved listings may have no moderator.
                     | Q(
                         moderation_status__in=[ModerationStatus.APPROVED, ModerationStatus.HIDDEN],
                         moderated_at__isnull=True,
@@ -187,6 +191,8 @@ class Resource(BaseModel):
         ]
 
     def __str__(self) -> str:
+        """Метод, возвращающий название ресурса"""
+
         return self.name
 
 
@@ -226,4 +232,6 @@ class Booking(BaseModel):
         ]
 
     def __str__(self) -> str:
+        """Метод, возвращающий ресурс и время начала брони"""
+
         return f"{self.resource} {self.start_at:%Y-%m-%d %H:%M}"

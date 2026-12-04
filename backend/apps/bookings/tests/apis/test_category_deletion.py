@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Role, User
 from apps.bookings.exceptions import ResourceUnavailable
 from apps.bookings.models import Booking, Category, Resource, ResourceKind, ResourceStatus
-from apps.bookings.services import create_booking
+from apps.bookings.services import booking_create
 
 pytestmark = pytest.mark.django_db
 
@@ -99,7 +99,7 @@ def test_archived_listing_cannot_receive_a_new_booking() -> None:
     start = timezone.now() + timedelta(days=1)
 
     with pytest.raises(ResourceUnavailable):
-        create_booking(
+        booking_create(
             user=user,
             resource=resource,
             start_at=start,

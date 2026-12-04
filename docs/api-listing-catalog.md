@@ -12,13 +12,13 @@
 
 Ответ содержит `count` (общее число объявлений после фильтрации), `page`,
 `page_size` и `results`. У каждой записи есть `id`, `title`, `category` и
-`capacity`. В списке поставщика также доступны `is_active`, `moderation_status`
-и `rejection_reason`. Причина заполнена для объявлений со статусом `REJECTED`.
+`capacity`. В списке поставщика также доступны `is_active`, `status`,
+`moderation_status` и `rejection_reason`. Причина заполнена для объявлений со статусом `REJECTED`.
 
 Страница за пределами диапазона возвращается пустой (`results: []`) с кодом 200
 и актуальным `count`. Неверные `category`, `page` и `page_size` дают ошибку
 `VALIDATION_ERROR` с кодом 400.
 
 Бронирование (`POST /api/v1/bookings/`) доступно только для объявлений, которые
-попадают в клиентский каталог. Для остальных `create_booking` возвращает ошибку
+попадают в клиентский каталог. Для остальных `booking_create` возвращает ошибку
 `RESOURCE_UNAVAILABLE`.
