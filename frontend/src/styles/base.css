@@ -1,6 +1,6 @@
 /**
  * Base layer: reset, global typography and layout utilities.
- * Imported once in `src/main.jsx`, before any component styles,
+ * Imported once in `src/main.tsx`, before any component styles,
  * so component CSS can safely override these rules.
  */
 

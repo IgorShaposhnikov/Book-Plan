@@ -1,110 +1,66 @@
-# System files
+# OS
 .DS_Store
 Thumbs.db
 
-# Compiled / build output
-/dist
-/tmp
-/out-tsc
-/bazel-out
-build/
-dist/
-target/
-lib/
-lib64/
+# Secrets and environment
+.env
+.env.*
+!.env.example
+.envrc
+.token
 
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
-
 .Python
+*.egg
+*.egg-info/
+.eggs/
+.installed.cfg
+MANIFEST
+build/
+dist/
 develop-eggs/
 downloads/
 eggs/
-.eggs/
 parts/
 sdist/
 var/
 wheels/
 share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# PyInstaller
-*.manifest
-*.spec
-
-# Installer logs
+/lib/
+/lib64/
 pip-log.txt
 pip-delete-this-directory.txt
 
-# Tests / coverage
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-cover/
-
-# Translations
-*.mo
-*.pot
-
-# Django / Flask
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-staticfiles/
-instance/
-.webassets-cache
-
-# Scrapy
-.scrapy
-
-# Docs
-docs/_build/
-
-# PyBuilder
-.pybuilder/
-
-# Jupyter / IPython
-.ipynb_checkpoints
-profile_default/
-ipython_config.py
-
-# Environments
-.env
-.env.*
-!.env.example
-.envrc
+# Virtual environments and package managers
 .venv
-env/
 venv/
+env/
 ENV/
 env.bak/
 venv.bak/
-
-# Package managers
 .pdm.toml
 .pdm-python
 .pdm-build/
 __pypackages__/
 
-# Celery
-celerybeat-schedule
-celerybeat.pid
+# Tests and coverage
+.pytest_cache/
+.tox/
+.nox/
+.hypothesis/
+.cache
+.coverage
+.coverage.*
+coverage.xml
+nosetests.xml
+htmlcov/
+cover/
+*.cover
+*.py,cover
 
 # Type checkers
 .mypy_cache/
@@ -112,58 +68,65 @@ celerybeat.pid
 dmypy.json
 .pyre/
 .pytype/
-
-# Linters
-
-# Cython
 cython_debug/
 
+# Django
+*.log
+local_settings.py
+staticfiles/
+instance/
+.webassets-cache
 
-# Node / React
+# Database files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+db.sqlite3-journal
+
+# Node and frontend
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-coverage/
+lerna-debug.log*
+dist-ssr/
 .eslintcache
 *.tsbuildinfo
+*.local
+coverage/
 
-# Database
-*.accdb
-*.db
-*.dbf
-*.mdb
-*.pdb
-*.sqlite3
-*.db-shm
-*.db-wal
+# Build output
+target/
+/tmp
+/out-tsc
+/bazel-out
 
+# Documentation build
+docs/_build/
+
+# Translations
+*.mo
+*.pot
 
 # IDEs and editors
-# JetBrains
 .idea/
-
-# VS Code
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-
-# VSCode history
 .history/*
-
-# Secrets
-.token
+*.sw?
 
 # AI agents (instructions stay local)
 .claude/
-AGENTS.md
-CLAUDE.md
-CLAUDE.local.md
 .codex/
 .cursor/
 .gemini/
-GEMINI.md
 .mcp.json
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md

@@ -5,7 +5,7 @@
  *  - default variant → hero preview (`HeroSection`)
  *  - `variant="wide"` → full section (`BookingsSection`)
  *
- * Data comes from `src/data/bookings.js` (demo content for now).
+ * Data comes from `src/data/bookings.ts` (demo content for now).
  */
 
 import { BOOKINGS } from '../../data/bookings'

@@ -1,31 +1,40 @@
-# API объявлений для администратора
+# Объявления для администратора
 
-`GET /api/v1/admin/listings/` доступен только активному пользователю с ролью `ADMIN`.
-Объявления представлены моделью `Resource`.
+Метод доступен роли `ADMIN`. Объявление описывает ресурс: аудиторию, столик или номер.
 
-| Параметр | Значение |
-| --- | --- |
-| `status` | Состояние объявления: `ACTIVE` или `ARCHIVED` |
-| `moderation_status` | `PENDING`, `APPROVED`, `REJECTED` или `HIDDEN` |
-| `category` | Вид ресурса: `UNIVERSITY_ROOM`, `RESTAURANT_TABLE`, `HOTEL_ROOM` |
-| `provider` | Положительный идентификатор менеджера ресурса |
-| `search` | Поиск без учёта регистра по названию |
-| `page` | Номер страницы от 1, по умолчанию 1 |
-| `page_size` | От 1 до 100 записей, по умолчанию 20 |
+## Список
 
-Фильтры можно сочетать. Без `status` возвращаются действующие и архивные объявления.
-Категория в этом API соответствует `Resource.kind`. Сортировка — по дате создания
-от новых к старым, при совпадении дат — по убыванию идентификатора.
+`GET /admin/listings/`
 
-Ответ `200` содержит `count`, `page`, `page_size`, `results`. Каждый элемент `results`
-содержит `id`, `title`, `category`, `provider`, `status`, `moderation_status`, `created_at`.
-`provider` равен `null`, если менеджер не назначен. Страница за пределами списка пустая.
+Параметры необязательны и сочетаются.
 
-Ошибки имеют общий формат `{"code": "...", "message": "...", "details": {}}`.
-Неверные параметры дают `400 VALIDATION_ERROR`, отсутствие аутентификации —
-`403 UNAUTHORIZED`, отсутствие активной роли администратора — `403 ACCESS_DENIED`.
-Остальные HTTP-методы возвращают `405 METHOD_NOT_ALLOWED`.
+- `status`: `ACTIVE` или `ARCHIVED`; без параметра возвращаются оба
+- `moderation_status`: `PENDING`, `APPROVED`, `REJECTED` или `HIDDEN`
+- `category`: `UNIVERSITY_ROOM`, `RESTAURANT_TABLE` или `HOTEL_ROOM`
+- `provider`: `id` менеджера
+- `search`: часть названия без учёта регистра
+- `page`, `page_size`: [пагинация](README.md#пагинация)
 
-Операция реализована классом `ListingListApi` в `apps.bookings.apis` с вложенными
-сериализаторами запроса и ответа. `resource_list` возвращает `QuerySet`; разбиение
-на страницы выполняет `apps.common.pagination.paginated_response_data`.
+Новые объявления идут первыми.
+
+```json
+{
+  "count": 1,
+  "page": 1,
+  "page_size": 20,
+  "results": [
+    {
+      "id": 5,
+      "title": "Номер 12",
+      "category": "HOTEL_ROOM",
+      "provider": 7,
+      "status": "ACTIVE",
+      "moderation_status": "PENDING",
+      "created_at": "2026-11-20T09:15:00+03:00"
+    }
+  ]
+}
+```
+
+`provider` равен `null`, если менеджер не назначен. Решения по объявлению принимаются через
+[модерацию](api-admin-listing-moderation.md).

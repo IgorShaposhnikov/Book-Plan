@@ -2,7 +2,6 @@
  * Design tokens — the single source of truth for colors, fonts and radii.
  *
  * Palette: 01 · Зелёный / Сад
- * Source of truth: `book & plan/00 · Палитры и пояснения.png`
  * To switch to another palette (02 · Терракота / 03 · Бордовый), only the
  * `--green*` and `--page` values below have to change.
  */

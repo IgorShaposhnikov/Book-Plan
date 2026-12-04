@@ -3,9 +3,9 @@
  *
  * The sections below are rendered top → bottom in the same order as the design.
  * Every section lives in `src/components/sections/` and owns its own styles.
- * Layout chrome (header/footer) is handled by `App.jsx`, not here.
+ * Layout chrome (header/footer) is handled by `App.tsx`, not here.
  *
- * Section ids are used by the navigation links (`src/data/navigation.js`).
+ * Section ids are used by the navigation links (`src/data/navigation.ts`).
  */
 
 import BookingsSection from '../components/sections/BookingsSection'
