@@ -8,6 +8,7 @@ from rest_framework.exceptions import NotFound
 from apps.accounts.models import User
 from apps.bookings.exceptions import BookingConflict, BookingValidationError, ResourceUnavailable
 from apps.bookings.models import Booking, BookingStatus, Resource
+from apps.bookings.selectors import bookable_resource_list
 
 
 def _is_overlap_constraint_error(exc: IntegrityError) -> bool:
@@ -39,7 +40,7 @@ def create_booking(
             except Resource.DoesNotExist as exc:
                 raise NotFound("Resource not found.") from exc
 
-            if not locked_resource.is_active:
+            if not bookable_resource_list().filter(pk=locked_resource.pk).exists():
                 raise ResourceUnavailable("Resource is unavailable.")
 
             if guests > locked_resource.capacity:

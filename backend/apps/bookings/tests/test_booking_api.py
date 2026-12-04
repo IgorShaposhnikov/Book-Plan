@@ -5,8 +5,9 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts.models import Role
 from apps.bookings.exceptions import BookingConflict, BookingValidationError, ResourceUnavailable
-from apps.bookings.models import Booking, BookingStatus, Resource, ResourceKind
+from apps.bookings.models import Booking, BookingStatus, ModerationStatus, Resource, ResourceKind
 from apps.bookings.services import cancel_booking, create_booking
 
 pytestmark = pytest.mark.django_db
@@ -29,6 +30,7 @@ def resource():
         name="Аудитория 101",
         capacity=4,
         is_active=True,
+        moderation_status=ModerationStatus.APPROVED,
     )
 
 
@@ -280,6 +282,34 @@ def test_service_rechecks_resource_state(
     with pytest.raises(exception_class) as exc:
         create_booking(user=user, resource=resource, start_at=start, end_at=end, guests=2)
     assert exc.value.get_codes() == expected_code
+    assert not Booking.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "moderation_status",
+    [ModerationStatus.PENDING, ModerationStatus.REJECTED, ModerationStatus.HIDDEN],
+)
+def test_service_rejects_resource_that_is_not_approved(user, resource, times, moderation_status):
+    resource.moderation_status = moderation_status
+    resource.save(update_fields=["moderation_status"])
+    start, end = times
+
+    with pytest.raises(ResourceUnavailable) as exc:
+        create_booking(user=user, resource=resource, start_at=start, end_at=end, guests=2)
+    assert exc.value.get_codes() == "RESOURCE_UNAVAILABLE"
+    assert not Booking.objects.exists()
+
+
+@pytest.mark.parametrize("changes", [{"is_active": False}, {"role": Role.CLIENT}])
+def test_service_rejects_resource_of_removed_provider(user, resource, times, changes):
+    provider = get_user_model().objects.create_user(username="booking_provider", role=Role.MANAGER)
+    resource.manager = provider
+    resource.save(update_fields=["manager"])
+    get_user_model().objects.filter(pk=provider.pk).update(**changes)
+    start, end = times
+
+    with pytest.raises(ResourceUnavailable):
+        create_booking(user=user, resource=resource, start_at=start, end_at=end, guests=2)
     assert not Booking.objects.exists()
 
 

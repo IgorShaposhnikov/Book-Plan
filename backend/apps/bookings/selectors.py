@@ -1,6 +1,32 @@
-from django.db.models import QuerySet
+from django.core.paginator import EmptyPage, Paginator
+from django.db.models import Q, QuerySet
 
+from apps.accounts.models import Role
 from apps.bookings.models import ModerationStatus, Resource
+
+
+def _filter_resources(
+    resources: QuerySet[Resource], *, category: str | None, search: str
+) -> QuerySet[Resource]:
+    """Функция, применяющая к объявлениям общие фильтры по категории и названию"""
+
+    if category is not None:
+        resources = resources.filter(kind=category)
+    if search:
+        resources = resources.filter(name__icontains=search)
+    return resources
+
+
+def _resource_page(
+    resources: QuerySet[Resource], *, page: int, page_size: int
+) -> tuple[int, QuerySet[Resource]]:
+    """Функция, возвращающая количество объявлений и страницу, пустую за пределами диапазона"""
+
+    paginator = Paginator(resources, page_size)
+    try:
+        return paginator.count, paginator.page(page).object_list
+    except EmptyPage:
+        return paginator.count, resources.none()
 
 
 def resource_list(
@@ -15,23 +41,27 @@ def resource_list(
 ) -> tuple[int, QuerySet[Resource]]:
     """Функция, возвращающая количество найденных объявлений и выбранную страницу"""
 
-    resources = Resource.objects.order_by("-created_at", "-pk")
+    resources = _filter_resources(
+        Resource.objects.order_by("-created_at", "-pk"), category=category, search=search
+    )
     if moderation_status is not None:
         resources = resources.filter(moderation_status=moderation_status)
-    if category is not None:
-        resources = resources.filter(kind=category)
     if provider is not None:
         resources = resources.filter(manager_id=provider)
     if is_active is not None:
         resources = resources.filter(is_active=is_active)
-    if search:
-        resources = resources.filter(name__icontains=search)
+    return _resource_page(resources, page=page, page_size=page_size)
 
-    count = resources.count()
-    start = (page - 1) * page_size
-    if start >= count:
-        return count, resources.none()
-    return count, resources[start : start + page_size]
+
+def bookable_resource_list() -> QuerySet[Resource]:
+    """Функция, возвращающая активные одобренные объявления с действующим поставщиком"""
+
+    has_active_provider = Q(manager__isnull=True) | Q(
+        manager__is_active=True, manager__role=Role.MANAGER
+    )
+    return Resource.objects.filter(
+        has_active_provider, moderation_status=ModerationStatus.APPROVED, is_active=True
+    )
 
 
 def catalog_resource_list(
@@ -41,13 +71,9 @@ def catalog_resource_list(
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[int, QuerySet[Resource]]:
-    """Функция, возвращающая страницу активных одобренных объявлений для каталога"""
+    """Функция, возвращающая страницу объявлений каталога, доступных для бронирования"""
 
-    return resource_list(
-        moderation_status=ModerationStatus.APPROVED,
-        category=category,
-        is_active=True,
-        search=search,
-        page=page,
-        page_size=page_size,
+    resources = _filter_resources(
+        bookable_resource_list().order_by("-created_at", "-pk"), category=category, search=search
     )
+    return _resource_page(resources, page=page, page_size=page_size)

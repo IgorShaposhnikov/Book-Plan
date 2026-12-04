@@ -1,3 +1,6 @@
+from typing import Any
+
+from django.db.models import QuerySet
 from django.utils.decorators import method_decorator
 from django.utils.translation import override
 from rest_framework import mixins, status, viewsets
@@ -6,9 +9,9 @@ from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdminRole
+from apps.bookings.catalog_apis import ListingListApi
 from apps.bookings.selectors import resource_list
 from apps.bookings.serializers import (
     AdminListingQuerySerializer,
@@ -57,24 +60,14 @@ class BookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
         return Response(BookingReadSerializer(booking).data)
 
 
-class AdminListingListApi(APIView):
+class AdminListingListApi(ListingListApi):
     """Класс, возвращающий администратору список объявлений"""
 
     permission_classes = [IsAuthenticated, IsAdminRole]
+    InputSerializer = AdminListingQuerySerializer
+    OutputSerializer = AdminListingReadSerializer
 
-    def get(self, request: Request) -> Response:
-        """Метод, проверяющий параметры и возвращающий страницу объявлений"""
+    def get_listings(self, request: Request, params: dict[str, Any]) -> tuple[int, QuerySet]:
+        """Метод, возвращающий страницу объявлений с учётом административных фильтров"""
 
-        query = AdminListingQuerySerializer(data=request.query_params.dict())
-        query.is_valid(raise_exception=True)
-        params = query.validated_data
-
-        count, listings = resource_list(**params)
-        return Response(
-            {
-                "count": count,
-                "page": params["page"],
-                "page_size": params["page_size"],
-                "results": AdminListingReadSerializer(listings, many=True).data,
-            }
-        )
+        return resource_list(**params)

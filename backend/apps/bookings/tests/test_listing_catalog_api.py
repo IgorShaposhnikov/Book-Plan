@@ -164,3 +164,91 @@ def test_provider_listing_requires_active_manager(role: Role, is_active: bool) -
 
     assert response.status_code == 403
     assert response.json()["code"] == "ACCESS_DENIED"
+
+
+@pytest.mark.parametrize("url", [CATALOG_URL, PROVIDER_LISTINGS_URL])
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"category": "SPACESHIP"},
+        {"page": 0},
+        {"page": "abc"},
+        {"page_size": 0},
+        {"page_size": 101},
+    ],
+)
+def test_listing_endpoints_reject_invalid_query(url: str, params: dict[str, object]) -> None:
+    """Функция, проверяющая ошибку валидации для неверных параметров поиска и пагинации"""
+
+    client = APIClient()
+    client.force_authenticate(user=User.objects.create_user(username="manager", role=Role.MANAGER))
+
+    response = client.get(url, params)
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "VALIDATION_ERROR"
+    assert set(response.json()["details"]) == set(params)
+
+
+@pytest.mark.parametrize("url", [CATALOG_URL, PROVIDER_LISTINGS_URL])
+def test_listing_endpoints_return_empty_page_beyond_last(
+    url: str, provider: User, listing_factory: Callable[..., Resource]
+) -> None:
+    """Функция, проверяющая пустую страницу с общим количеством после последней страницы"""
+
+    client = APIClient()
+    client.force_authenticate(user=provider)
+    listing_factory(manager=provider, moderation_status=ModerationStatus.APPROVED)
+
+    response = client.get(url, {"page": 2})
+
+    assert response.status_code == 200
+    assert response.json() == {"count": 1, "page": 2, "page_size": 20, "results": []}
+
+
+@pytest.mark.parametrize("role", [Role.CLIENT, Role.MANAGER])
+def test_catalog_ignores_provider_filter(
+    role: Role, provider: User, listing_factory: Callable[..., Resource]
+) -> None:
+    """Функция, проверяющая, что клиент и менеджер не сужают каталог фильтром по поставщику"""
+
+    client = APIClient()
+    other_provider = User.objects.create_user(username="other_provider", role=Role.MANAGER)
+    user = provider if role == Role.MANAGER else User.objects.create_user(username="client")
+    client.force_authenticate(user=user)
+    own = listing_factory(manager=provider, moderation_status=ModerationStatus.APPROVED)
+    foreign = listing_factory(manager=other_provider, moderation_status=ModerationStatus.APPROVED)
+
+    response = client.get(CATALOG_URL, {"provider": other_provider.pk})
+
+    assert response.status_code == 200
+    assert {row["id"] for row in response.json()["results"]} == {own.pk, foreign.pk}
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"is_active": False}, {"role": Role.CLIENT}, {"role": Role.ADMIN}],
+)
+def test_catalog_hides_listings_of_removed_provider(
+    changes: dict[str, object], listing_factory: Callable[..., Resource]
+) -> None:
+    """Функция, проверяющая скрытие объявлений заблокированного или лишённого роли поставщика"""
+
+    client = APIClient()
+    client.force_authenticate(user=User.objects.create_user(username="client"))
+    removed = User.objects.create_user(username="removed", role=Role.MANAGER)
+    active = User.objects.create_user(username="active", role=Role.MANAGER)
+    listing_factory(manager=removed, moderation_status=ModerationStatus.APPROVED)
+    visible_with_manager = listing_factory(
+        manager=active, moderation_status=ModerationStatus.APPROVED
+    )
+    visible_without_manager = listing_factory(moderation_status=ModerationStatus.APPROVED)
+    User.objects.filter(pk=removed.pk).update(**changes)
+
+    response = client.get(CATALOG_URL)
+
+    assert response.status_code == 200
+    assert {row["id"] for row in response.json()["results"]} == {
+        visible_with_manager.pk,
+        visible_without_manager.pk,
+    }

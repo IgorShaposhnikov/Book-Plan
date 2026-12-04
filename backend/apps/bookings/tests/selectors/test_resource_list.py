@@ -80,3 +80,14 @@ def test_resource_list_defaults_to_twenty_results(listing_factory):
 
     assert count == 21
     assert len(listings) == 20
+
+
+def test_resource_list_returns_empty_page_after_last_page(listing_factory):
+    """Функция, проверяющая пустую страницу после последней с сохранением общего количества"""
+
+    listing_factory()
+
+    count, listings = resource_list(page=2)
+
+    assert count == 1
+    assert list(listings) == []

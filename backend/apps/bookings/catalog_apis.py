@@ -1,3 +1,6 @@
+from typing import Any
+
+from django.db.models import QuerySet
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -10,11 +13,38 @@ from apps.bookings.selectors import catalog_resource_list, resource_list
 from apps.bookings.serializers import ListingQuerySerializer
 
 
-class CatalogListingListApi(APIView):
+class ListingListApi(APIView):
+    """Класс, задающий общий ответ со страницей объявлений для всех списков"""
+
+    InputSerializer: type[serializers.Serializer] = ListingQuerySerializer
+    OutputSerializer: type[serializers.Serializer]
+
+    def get_listings(self, request: Request, params: dict[str, Any]) -> tuple[int, QuerySet]:
+        """Метод, выбирающий количество и страницу объявлений для конкретного списка"""
+
+        raise NotImplementedError
+
+    def get(self, request: Request) -> Response:
+        """Метод, проверяющий параметры и возвращающий страницу объявлений"""
+
+        query = self.InputSerializer(data=request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        params = query.validated_data
+        count, listings = self.get_listings(request, params)
+        return Response(
+            {
+                "count": count,
+                "page": params["page"],
+                "page_size": params["page_size"],
+                "results": self.OutputSerializer(listings, many=True).data,
+            }
+        )
+
+
+class CatalogListingListApi(ListingListApi):
     """Класс, возвращающий клиентский каталог объявлений"""
 
     permission_classes = (IsAuthenticated,)
-    InputSerializer = ListingQuerySerializer
 
     class OutputSerializer(serializers.ModelSerializer):
         """Класс, представляющий объявление в клиентском каталоге"""
@@ -29,28 +59,16 @@ class CatalogListingListApi(APIView):
             fields = ("id", "title", "category", "capacity")
             read_only_fields = fields
 
-    def get(self, request: Request) -> Response:
-        """Метод, возвращающий страницу клиентского каталога"""
+    def get_listings(self, request: Request, params: dict[str, Any]) -> tuple[int, QuerySet]:
+        """Метод, возвращающий страницу объявлений, доступных клиенту для бронирования"""
 
-        query = self.InputSerializer(data=request.query_params.dict())
-        query.is_valid(raise_exception=True)
-        params = query.validated_data
-        count, listings = catalog_resource_list(**params)
-        return Response(
-            {
-                "count": count,
-                "page": params["page"],
-                "page_size": params["page_size"],
-                "results": self.OutputSerializer(listings, many=True).data,
-            }
-        )
+        return catalog_resource_list(**params)
 
 
-class ProviderListingListApi(APIView):
+class ProviderListingListApi(ListingListApi):
     """Класс, возвращающий поставщику его объявления во всех статусах"""
 
     permission_classes = (IsAuthenticated, IsManagerRole)
-    InputSerializer = ListingQuerySerializer
 
     class OutputSerializer(CatalogListingListApi.OutputSerializer):
         """Класс, представляющий объявление со статусом и причиной отклонения"""
@@ -65,18 +83,7 @@ class ProviderListingListApi(APIView):
             )
             read_only_fields = fields
 
-    def get(self, request: Request) -> Response:
+    def get_listings(self, request: Request, params: dict[str, Any]) -> tuple[int, QuerySet]:
         """Метод, возвращающий страницу объявлений текущего поставщика"""
 
-        query = self.InputSerializer(data=request.query_params.dict())
-        query.is_valid(raise_exception=True)
-        params = query.validated_data
-        count, listings = resource_list(provider=request.user.pk, **params)
-        return Response(
-            {
-                "count": count,
-                "page": params["page"],
-                "page_size": params["page_size"],
-                "results": self.OutputSerializer(listings, many=True).data,
-            }
-        )
+        return resource_list(provider=request.user.pk, **params)

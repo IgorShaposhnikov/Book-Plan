@@ -8,14 +8,18 @@ from django.db import connection
 from django.utils import timezone
 
 from apps.bookings.exceptions import BookingConflict
-from apps.bookings.models import Booking, BookingStatus, Resource, ResourceKind
+from apps.bookings.models import Booking, BookingStatus, ModerationStatus, Resource, ResourceKind
 from apps.bookings.services import create_booking
 
 
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_requests_create_one_booking():
     resource = Resource.objects.create(
-        kind=ResourceKind.UNIVERSITY_ROOM, name="101", capacity=30, is_active=True
+        kind=ResourceKind.UNIVERSITY_ROOM,
+        name="101",
+        capacity=30,
+        is_active=True,
+        moderation_status=ModerationStatus.APPROVED,
     )
     users = [
         get_user_model().objects.create_user(username=f"client_{index}", password="password")
