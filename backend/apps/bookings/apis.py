@@ -40,8 +40,7 @@ from apps.bookings.services import (
     resource_hide,
     resource_reject,
 )
-from apps.common.constants import MAX_DB_ID
-from apps.common.pagination import PaginationInputSerializer, paginated_response_data
+from apps.common.pagination import MAX_DB_ID, PaginationInputSerializer, paginated_response_data
 
 
 class BookingPersonSerializer(serializers.Serializer):

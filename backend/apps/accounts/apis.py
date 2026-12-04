@@ -8,8 +8,7 @@ from apps.accounts.models import Role, User
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.selectors import user_get, user_get_display_name, user_list
 from apps.accounts.services import user_block, user_role_change, user_unblock
-from apps.common.constants import MAX_DB_ID
-from apps.common.pagination import PaginationInputSerializer, paginated_response_data
+from apps.common.pagination import MAX_DB_ID, PaginationInputSerializer, paginated_response_data
 
 
 def role_parse(value: str) -> str:

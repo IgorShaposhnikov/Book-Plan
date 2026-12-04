@@ -8,7 +8,7 @@ from apps.bookings.models import Booking
 from apps.bookings.selectors import booking_list
 from apps.bookings.serializers import BookingCreateSerializer, BookingReadSerializer
 from apps.bookings.services import booking_cancel, booking_create
-from apps.common.constants import MAX_DB_ID
+from apps.common.pagination import MAX_DB_ID
 
 
 class BookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):

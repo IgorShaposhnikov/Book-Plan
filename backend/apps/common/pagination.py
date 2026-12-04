@@ -1,6 +1,8 @@
 from django.db.models import QuerySet
 from rest_framework import serializers
 
+MAX_DB_ID = 2**63 - 1
+
 
 class PaginationInputSerializer(serializers.Serializer):
     """Класс, проверяющий номер и размер страницы в списочных API"""
