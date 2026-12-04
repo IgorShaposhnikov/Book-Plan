@@ -26,7 +26,7 @@ def api_exception_handler(exc: Exception, context: dict) -> Response | None:
 
     response = exception_handler(exc, context)
     if response is None:
-        logger.error("Неожиданная ошибка API: %s", type(exc).__name__)
+        logger.error("Unexpected API error: %s", type(exc).__name__)
         return Response(
             {"code": "INTERNAL_ERROR", "message": "Internal server error.", "details": {}},
             status=500,

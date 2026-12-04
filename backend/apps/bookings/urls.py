@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 from apps.bookings.apis import (
     BookingDetailApi,
     BookingListApi,
+    CatalogListingListApi,
     CategoryCreateApi,
     CategoryDeleteApi,
     CategoryDetailApi,
@@ -13,6 +14,7 @@ from apps.bookings.apis import (
     ListingHideApi,
     ListingListApi,
     ListingRejectApi,
+    ProviderListingListApi,
     ReferenceCreateApi,
     ReferenceDeleteApi,
     ReferenceListApi,
@@ -74,4 +76,6 @@ urlpatterns = [
         name="admin-category-detail",
     ),
     *router.urls,
+    path("listings/", CatalogListingListApi.as_view(), name="catalog-listing-list"),
+    path("provider/listings/", ProviderListingListApi.as_view(), name="provider-listing-list"),
 ]

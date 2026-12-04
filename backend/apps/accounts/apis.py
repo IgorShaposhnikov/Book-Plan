@@ -1,6 +1,5 @@
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,7 +25,7 @@ def role_parse(value: str) -> str:
 class UserListApi(APIView):
     """Класс, возвращающий администратору список пользователей платформы"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий параметры поиска, фильтрации и пагинации пользователей"""
@@ -85,7 +84,7 @@ class UserListApi(APIView):
 class UserDetailApi(APIView):
     """Класс, возвращающий администратору карточку пользователя по идентификатору"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя из адреса запроса"""
@@ -123,7 +122,7 @@ class UserDetailApi(APIView):
 class UserBlockApi(APIView):
     """Класс, блокирующий выбранного пользователя по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя для блокировки"""
@@ -151,7 +150,7 @@ class UserBlockApi(APIView):
 class UserUnblockApi(APIView):
     """Класс, снимающий блокировку выбранного пользователя по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя для разблокировки"""
@@ -179,7 +178,7 @@ class UserUnblockApi(APIView):
 class UserRoleChangeApi(APIView):
     """Класс, меняющий роль выбранного пользователя по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя и новую роль"""

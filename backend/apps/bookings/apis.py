@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.accounts.permissions import IsAdminRole
+from apps.accounts.permissions import IsAdminRole, IsManagerRole
 from apps.accounts.selectors import user_get_display_name
 from apps.bookings.models import (
     REJECTION_REASON_MAX_LENGTH,
@@ -22,6 +22,7 @@ from apps.bookings.models import (
 from apps.bookings.selectors import (
     booking_get,
     booking_list,
+    catalog_resource_list,
     category_get,
     category_list,
     reference_list,
@@ -73,7 +74,7 @@ class BookingPeriodSerializer(serializers.Serializer):
 class BookingListApi(APIView):
     """Класс, возвращающий администратору список всех броней платформы только для чтения"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий параметры фильтрации, сортировки и пагинации броней"""
@@ -139,7 +140,7 @@ class BookingListApi(APIView):
 class BookingDetailApi(APIView):
     """Класс, возвращающий администратору карточку брони по идентификатору"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор брони из адреса запроса"""
@@ -179,7 +180,7 @@ class BookingDetailApi(APIView):
 class ListingListApi(APIView):
     """Класс, возвращающий администратору список объявлений"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий фильтры и параметры страницы объявлений"""
@@ -232,6 +233,88 @@ class ListingListApi(APIView):
         )
 
 
+class CatalogListingListApi(APIView):
+    """Класс, возвращающий клиентский каталог объявлений, доступных для бронирования"""
+
+    permission_classes = [IsAuthenticated]
+
+    class InputSerializer(PaginationInputSerializer):
+        """Класс, проверяющий фильтры и параметры страницы каталога"""
+
+        category = serializers.ChoiceField(choices=ResourceKind.choices, required=False)
+        search = serializers.CharField(allow_blank=True, max_length=255, default="")
+
+    class OutputSerializer(serializers.ModelSerializer):
+        """Класс, представляющий объявление в клиентском каталоге"""
+
+        title = serializers.CharField(source="name", read_only=True)
+        category = serializers.CharField(source="kind", read_only=True)
+
+        class Meta:
+            """Класс, задающий поля объявления для клиентского каталога"""
+
+            model = Resource
+            fields = ("id", "title", "category", "capacity")
+            read_only_fields = fields
+
+    def get(self, request: Request) -> Response:
+        """Метод, возвращающий страницу клиентского каталога"""
+
+        query = self.InputSerializer(data=request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        params = query.validated_data
+        return Response(
+            paginated_response_data(
+                queryset=catalog_resource_list(
+                    category=params.get("category"), search=params["search"]
+                ),
+                serializer_class=self.OutputSerializer,
+                page=params["page"],
+                page_size=params["page_size"],
+            )
+        )
+
+
+class ProviderListingListApi(APIView):
+    """Класс, возвращающий поставщику его объявления во всех статусах"""
+
+    permission_classes = [IsManagerRole]
+    InputSerializer = CatalogListingListApi.InputSerializer
+
+    class OutputSerializer(CatalogListingListApi.OutputSerializer):
+        """Класс, представляющий объявление со статусом и причиной отклонения"""
+
+        class Meta(CatalogListingListApi.OutputSerializer.Meta):
+            """Класс, задающий поля объявления для поставщика"""
+
+            fields = CatalogListingListApi.OutputSerializer.Meta.fields + (
+                "is_active",
+                "status",
+                "moderation_status",
+                "rejection_reason",
+            )
+            read_only_fields = fields
+
+    def get(self, request: Request) -> Response:
+        """Метод, возвращающий страницу объявлений текущего поставщика"""
+
+        query = self.InputSerializer(data=request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        params = query.validated_data
+        return Response(
+            paginated_response_data(
+                queryset=resource_list(
+                    provider=request.user.pk,
+                    category=params.get("category"),
+                    search=params["search"],
+                ),
+                serializer_class=self.OutputSerializer,
+                page=params["page"],
+                page_size=params["page_size"],
+            )
+        )
+
+
 class ObjectIdSerializer(serializers.Serializer):
     """Класс, проверяющий идентификатор объекта из адреса запроса"""
 
@@ -249,7 +332,7 @@ def _object_id(value: str) -> int:
 class CategoryListApi(APIView):
     """Класс, предоставляющий список категорий администратору"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий параметры поиска и пагинации категорий"""
@@ -285,7 +368,7 @@ class CategoryListApi(APIView):
 class CategoryCreateApi(APIView):
     """Класс, создающий категорию по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий свойства создаваемой категории"""
@@ -310,7 +393,7 @@ class CategoryCreateApi(APIView):
 class CategoryDetailApi(APIView):
     """Класс, предоставляющий просмотр категории"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор запрошенной категории"""
@@ -332,7 +415,7 @@ class CategoryDetailApi(APIView):
 class CategoryUpdateApi(APIView):
     """Класс, изменяющий категорию по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(CategoryCreateApi.InputSerializer):
         """Класс, проверяющий изменяемые свойства категории"""
@@ -357,7 +440,7 @@ class CategoryUpdateApi(APIView):
 class CategoryDeleteApi(APIView):
     """Класс, удаляющий категорию по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор удаляемой категории"""
@@ -377,7 +460,7 @@ class CategoryDeleteApi(APIView):
 class ReferenceListApi(APIView):
     """Класс, предоставляющий список значений справочников"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(PaginationInputSerializer):
         """Класс, проверяющий тип справочника и параметры страницы"""
@@ -415,7 +498,7 @@ class ReferenceListApi(APIView):
 class ReferenceCreateApi(APIView):
     """Класс, создающий значение справочника по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий свойства создаваемого значения справочника"""
@@ -439,7 +522,7 @@ class ReferenceCreateApi(APIView):
 class ReferenceUpdateApi(APIView):
     """Класс, изменяющий значение справочника по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ReferenceCreateApi.InputSerializer):
         """Класс, проверяющий изменяемые свойства значения справочника"""
@@ -464,7 +547,7 @@ class ReferenceUpdateApi(APIView):
 class ReferenceDeleteApi(APIView):
     """Класс, удаляющий значение справочника по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор удаляемого значения справочника"""
@@ -484,7 +567,7 @@ class ReferenceDeleteApi(APIView):
 class ListingApproveApi(APIView):
     """Класс, одобряющий объявление по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор одобряемого объявления"""
@@ -511,7 +594,7 @@ class ListingApproveApi(APIView):
 class ListingHideApi(APIView):
     """Класс, скрывающий объявление по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(ObjectIdSerializer):
         """Класс, проверяющий идентификатор скрываемого объявления"""
@@ -542,7 +625,7 @@ class StrictCharField(serializers.CharField):
 class ListingRejectApi(APIView):
     """Класс, отклоняющий объявление с причиной по запросу администратора"""
 
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAdminRole]
 
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий обязательную текстовую причину отклонения"""

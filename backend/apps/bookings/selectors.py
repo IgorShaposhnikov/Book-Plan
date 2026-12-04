@@ -3,7 +3,15 @@ from datetime import date, datetime, time
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from apps.bookings.models import Booking, Category, Reference, Resource
+from apps.accounts.models import Role
+from apps.bookings.models import (
+    Booking,
+    Category,
+    ModerationStatus,
+    Reference,
+    Resource,
+    ResourceStatus,
+)
 
 
 def resource_list(
@@ -29,6 +37,31 @@ def resource_list(
         resources = resources.filter(name__icontains=search)
 
     return resources
+
+
+def _bookable_filter() -> Q:
+    """Функция, описывающая условия, при которых объявление видно в каталоге и доступно для брони"""
+
+    has_active_provider = Q(manager__isnull=True) | Q(
+        manager__is_active=True, manager__role=Role.MANAGER
+    )
+    return has_active_provider & Q(
+        moderation_status=ModerationStatus.APPROVED,
+        status=ResourceStatus.ACTIVE,
+        is_active=True,
+    )
+
+
+def bookable_resource_list() -> QuerySet[Resource]:
+    """Функция, выбирающая действующие одобренные объявления с действующим поставщиком"""
+
+    return Resource.objects.filter(_bookable_filter())
+
+
+def catalog_resource_list(*, category: str | None = None, search: str = "") -> QuerySet[Resource]:
+    """Функция, выбирающая объявления клиентского каталога, доступные для бронирования"""
+
+    return resource_list(category=category, search=search).filter(_bookable_filter())
 
 
 def resource_get(*, resource_id: int) -> Resource | None:
