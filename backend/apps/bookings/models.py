@@ -16,7 +16,12 @@ class ResourceKind(models.TextChoices):
     HOTEL_ROOM = "HOTEL_ROOM", "Номер отеля"
 
 
+REJECTION_REASON_MAX_LENGTH = 1000
+
+
 class ModerationStatus(models.TextChoices):
+    """Класс, перечисляющий этапы модерации объявления: ожидание, одобрение, отказ, скрытие"""
+
     PENDING = "PENDING", "На модерации"
     APPROVED = "APPROVED", "Одобрено"
     REJECTED = "REJECTED", "Отклонено"
@@ -31,11 +36,75 @@ class BookingStatus(models.TextChoices):
     COMPLETED = "COMPLETED", "Завершено"
 
 
+class ResourceStatus(models.TextChoices):
+    """Класс, перечисляющий состояния объявления в его жизненном цикле"""
+
+    ACTIVE = "ACTIVE", "Действующее"
+    ARCHIVED = "ARCHIVED", "Архивное"
+
+
 class TsTzRange(models.Func):
     """Класс, склеивающий начало и конец брони в один отрезок времени PostgreSQL"""
 
     function = "TSTZRANGE"
     output_field = DateTimeRangeField()
+
+
+class Category(BaseModel):
+    """Класс, описывающий категорию объявлений"""
+
+    name = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=255, unique=True)
+    description = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        """Класс, задающий ограничения и порядок категорий"""
+
+        ordering = ("name", "pk")
+        constraints = [
+            models.CheckConstraint(condition=Q(name__regex=r"\S"), name="category_name_not_blank"),
+        ]
+
+    def __str__(self) -> str:
+        """Метод, возвращающий название категории"""
+
+        return self.name
+
+
+class ReferenceType(models.TextChoices):
+    """Класс, перечисляющий допустимые типы базовых справочников"""
+
+    LOCATION_TYPE = "location_type", "Тип помещения"
+    EQUIPMENT_UNIT = "equipment_unit", "Единица оборудования"
+
+
+class Reference(BaseModel):
+    """Класс, описывающий значение базового справочника"""
+
+    type = models.CharField(max_length=64, db_index=True, choices=ReferenceType.choices)
+    value = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        """Класс, задающий ограничения и порядок значений справочников"""
+
+        ordering = ("type", "value", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("type", "value"), name="reference_type_value_unique"),
+            models.CheckConstraint(
+                condition=Q(type__in=ReferenceType.values), name="reference_type_valid"
+            ),
+            models.CheckConstraint(condition=Q(type__regex=r"\S"), name="reference_type_not_blank"),
+            models.CheckConstraint(
+                condition=Q(value__regex=r"\S"), name="reference_value_not_blank"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Метод, возвращающий значение справочника"""
+
+        return self.value
 
 
 class Resource(BaseModel):
@@ -45,6 +114,17 @@ class Resource(BaseModel):
     name = models.CharField(max_length=255)
     capacity = models.PositiveIntegerField()
     is_active = models.BooleanField(default=True)
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resources",
+    )
+    status = models.CharField(
+        max_length=16, choices=ResourceStatus.choices, default=ResourceStatus.ACTIVE
+    )
+    references = models.ManyToManyField(Reference, blank=True, related_name="resources")
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -68,7 +148,10 @@ class Resource(BaseModel):
     )
 
     class Meta:
-        """Класс, задающий правила таблицы ресурсов, которые проверяет сама база данных"""
+        """Класс, задающий правила таблицы ресурсов, которые проверяет сама база данных
+
+        Существующие и автоматически одобренные объявления могут не иметь модератора
+        """
 
         constraints = [
             models.CheckConstraint(
@@ -97,7 +180,6 @@ class Resource(BaseModel):
                         ~Q(moderation_status=ModerationStatus.PENDING)
                         & Q(moderated_at__isnull=False, moderated_by__isnull=False)
                     )
-                    # Existing and automatically approved listings may have no moderator.
                     | Q(
                         moderation_status__in=[ModerationStatus.APPROVED, ModerationStatus.HIDDEN],
                         moderated_at__isnull=True,
@@ -106,10 +188,58 @@ class Resource(BaseModel):
                 ),
                 name="resource_moderation_details_valid",
             ),
+            models.CheckConstraint(
+                condition=Q(status__in=ResourceStatus.values), name="resource_status_valid"
+            ),
         ]
 
     def __str__(self) -> str:
+        """Метод, возвращающий название ресурса"""
+
         return self.name
+
+
+class ResourceModerationLog(BaseModel):
+    """Класс, сохраняющий историю решений по объявлению"""
+
+    resource_id = models.PositiveBigIntegerField()
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="listing_moderation_actions",
+    )
+    previous_status = models.CharField(max_length=16, choices=ModerationStatus.choices)
+    moderation_status = models.CharField(max_length=16, choices=ModerationStatus.choices)
+    rejection_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        """Класс, задающий порядок, индекс и допустимые статусы журнала модерации"""
+
+        ordering = ("created_at", "pk")
+        indexes = [
+            models.Index(fields=("resource_id", "created_at"), name="resource_mod_log_resource_idx")
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(previous_status__in=ModerationStatus.values),
+                name="resource_moderation_log_previous_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    moderation_status__in=[
+                        ModerationStatus.APPROVED,
+                        ModerationStatus.REJECTED,
+                        ModerationStatus.HIDDEN,
+                    ]
+                ),
+                name="resource_moderation_log_status_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Метод, возвращающий объявление и переход статуса модерации"""
+
+        return f"{self.resource_id}: {self.previous_status} -> {self.moderation_status}"
 
 
 class Booking(BaseModel):
@@ -148,6 +278,8 @@ class Booking(BaseModel):
         ]
 
     def __str__(self) -> str:
+        """Метод, возвращающий ресурс и время начала брони"""
+
         return f"{self.resource} {self.start_at:%Y-%m-%d %H:%M}"
 
 

@@ -9,4 +9,6 @@ class BaseModel(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Класс, объявляющий модель абстрактной, чтобы она не создавала таблицу"""
+
         abstract = True

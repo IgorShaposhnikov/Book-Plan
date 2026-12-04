@@ -1,52 +1,27 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.bookings.exceptions import BookingConflict, BookingValidationError, ResourceUnavailable
-from apps.bookings.models import Booking, BookingStatus, Resource, ResourceKind
-from apps.bookings.services import cancel_booking, create_booking
+from apps.accounts.models import User
+from apps.bookings.models import Booking, BookingStatus, Resource
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def user():
-    return get_user_model().objects.create_user(username="booking_alice", password="test-pass-123")
+def api(user: User) -> APIClient:
+    """Функция, создающая клиент API, аутентифицированный как владелец броней"""
 
-
-@pytest.fixture
-def other_user():
-    return get_user_model().objects.create_user(username="booking_bob", password="test-pass-456")
-
-
-@pytest.fixture
-def resource():
-    return Resource.objects.create(
-        kind=ResourceKind.UNIVERSITY_ROOM,
-        name="Аудитория 101",
-        capacity=4,
-        is_active=True,
-    )
-
-
-@pytest.fixture
-def api(user):
     client = APIClient()
     client.force_authenticate(user=user)
     return client
 
 
-@pytest.fixture
-def times():
-    start = timezone.now() + timedelta(days=2)
-    start = start.replace(microsecond=0)
-    return start, start + timedelta(hours=1)
+def payload(resource: Resource, times: tuple[datetime, datetime], **changes: object) -> dict:
+    """Функция, собирающая тело запроса на создание брони с возможностью подмены полей"""
 
-
-def payload(resource, times, **changes):
     start, end = times
     data = {
         "resource": resource.pk,
@@ -59,6 +34,8 @@ def payload(resource, times, **changes):
 
 
 def test_create_booking(api, user, resource, times):
+    """Функция, проверяющая создание подтверждённой брони для текущего клиента"""
+
     response = api.post("/api/v1/bookings/", payload(resource, times), format="json")
 
     assert response.status_code == 201, response.data
@@ -71,6 +48,8 @@ def test_create_booking(api, user, resource, times):
 
 
 def test_requires_authentication(resource, times):
+    """Функция, проверяющая отказ анонимному пользователю в списке и создании броней"""
+
     response = APIClient().get("/api/v1/bookings/")
     assert response.status_code in (401, 403)
     assert response.data["code"] == "UNAUTHORIZED"
@@ -81,6 +60,8 @@ def test_requires_authentication(resource, times):
 
 
 def test_list_and_details_are_only_for_owner(api, user, other_user, resource, times):
+    """Функция, проверяющая, что список и карточка показывают только брони владельца"""
+
     start, end = times
     own = Booking.objects.create(resource=resource, user=user, start_at=start, end_at=end, guests=2)
     foreign = Booking.objects.create(
@@ -102,6 +83,8 @@ def test_list_and_details_are_only_for_owner(api, user, other_user, resource, ti
 
 
 def test_overlap_rejected_but_adjacent_time_allowed(api, resource, times):
+    """Функция, проверяющая отказ при пересечении и успех для смежного периода"""
+
     start, end = times
     assert api.post("/api/v1/bookings/", payload(resource, times), format="json").status_code == 201
 
@@ -136,12 +119,16 @@ def test_overlap_rejected_but_adjacent_time_allowed(api, resource, times):
     ],
 )
 def test_invalid_booking_id_returns_not_found(api, method, path):
+    """Функция, проверяющая ответ 404 для нечислового идентификатора брони"""
+
     response = getattr(api, method)(path)
     assert response.status_code == 404
     assert response.data["code"] == "NOT_FOUND"
 
 
 def test_cancel_frees_interval_and_second_cancel_fails(api, resource, times):
+    """Функция, проверяющая освобождение периода после отмены и отказ при повторной отмене"""
+
     created = api.post("/api/v1/bookings/", payload(resource, times), format="json")
     booking_id = created.data["id"]
 
@@ -157,6 +144,8 @@ def test_cancel_frees_interval_and_second_cancel_fails(api, resource, times):
 
 
 def test_cannot_cancel_other_users_booking(api, other_user, resource, times):
+    """Функция, проверяющая, что чужую бронь отменить нельзя"""
+
     start, end = times
     foreign = Booking.objects.create(
         resource=resource, user=other_user, start_at=start, end_at=end, guests=1
@@ -168,6 +157,8 @@ def test_cannot_cancel_other_users_booking(api, other_user, resource, times):
 
 
 def test_validation_of_dates_guests_and_capacity(api, resource, times):
+    """Функция, проверяющая ошибки периода, числа гостей и вместимости в едином формате"""
+
     start, end = times
     examples = [
         (payload(resource, times, end_at=start.isoformat()), "VALIDATION_ERROR"),
@@ -192,6 +183,8 @@ def test_validation_of_dates_guests_and_capacity(api, resource, times):
 
 
 def test_inactive_resource_rejected(api, resource, times):
+    """Функция, проверяющая отказ в брони неактивного ресурса"""
+
     resource.is_active = False
     resource.save(update_fields=["is_active"])
     response = api.post("/api/v1/bookings/", payload(resource, times), format="json")
@@ -200,6 +193,8 @@ def test_inactive_resource_rejected(api, resource, times):
 
 
 def test_past_booking_has_effective_completed_status(api, user, resource):
+    """Функция, проверяющая фактический статус завершённой брони без изменения записи в базе"""
+
     end = timezone.now() - timedelta(hours=1)
     booking = Booking.objects.create(
         user=user,
@@ -228,73 +223,21 @@ def test_past_booking_has_effective_completed_status(api, user, resource):
     ],
 )
 def test_missing_booking_returns_not_found(api, method, path):
+    """Функция, проверяющая ответ 404 для несуществующей брони"""
+
     response = getattr(api, method)(path)
     assert response.status_code == 404
     assert response.data["code"] == "NOT_FOUND"
 
 
 def test_cancel_requires_authentication(user, resource, times):
+    """Функция, проверяющая отказ анонимному пользователю при отмене брони"""
+
     start, end = times
     booking = Booking.objects.create(
         user=user, resource=resource, start_at=start, end_at=end, guests=1
     )
     response = APIClient().post(f"/api/v1/bookings/{booking.pk}/cancel/")
     assert response.status_code in (401, 403)
-    booking.refresh_from_db()
-    assert booking.status == BookingStatus.CONFIRMED
-
-
-@pytest.mark.parametrize("case", ["past_start", "invalid_interval", "no_guests", "naive_start"])
-def test_service_validates_without_serializer(user, resource, times, case):
-    start, end = times
-    guests = 2
-    if case == "past_start":
-        start = timezone.now() - timedelta(hours=1)
-    elif case == "invalid_interval":
-        end = start
-    elif case == "no_guests":
-        guests = 0
-    elif case == "naive_start":
-        start = timezone.make_naive(start)
-
-    with pytest.raises(BookingValidationError) as exc:
-        create_booking(user=user, resource=resource, start_at=start, end_at=end, guests=guests)
-    assert exc.value.get_codes() == "INVALID_BOOKING"
-    assert not Booking.objects.exists()
-
-
-@pytest.mark.parametrize(
-    "attribute, value, exception_class, expected_code",
-    [
-        ("is_active", False, ResourceUnavailable, "RESOURCE_UNAVAILABLE"),
-        ("capacity", 1, BookingValidationError, "CAPACITY_EXCEEDED"),
-    ],
-)
-def test_service_rechecks_resource_state(
-    user, resource, times, attribute, value, exception_class, expected_code
-):
-    setattr(resource, attribute, value)
-    resource.save(update_fields=[attribute])
-    start, end = times
-
-    with pytest.raises(exception_class) as exc:
-        create_booking(user=user, resource=resource, start_at=start, end_at=end, guests=2)
-    assert exc.value.get_codes() == expected_code
-    assert not Booking.objects.exists()
-
-
-def test_service_rejects_cancellation_of_elapsed_booking(user, resource):
-    end = timezone.now() - timedelta(hours=1)
-    booking = Booking.objects.create(
-        user=user,
-        resource=resource,
-        start_at=end - timedelta(hours=1),
-        end_at=end,
-        guests=1,
-    )
-    with pytest.raises(BookingConflict) as exc:
-        cancel_booking(user=user, booking_id=booking.pk)
-
-    assert exc.value.get_codes() == "BOOKING_COMPLETED"
     booking.refresh_from_db()
     assert booking.status == BookingStatus.CONFIRMED
