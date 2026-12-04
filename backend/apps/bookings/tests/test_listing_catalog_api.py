@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
-from apps.bookings.models import ModerationStatus, Resource, ResourceKind
+from apps.bookings.models import ModerationStatus, Resource, ResourceKind, ResourceStatus
 
 pytestmark = pytest.mark.django_db
 CATALOG_URL = "/api/v1/listings/"
@@ -77,6 +77,20 @@ def test_catalog_lists_only_active_approved_listings(
             }
         ],
     }
+
+
+def test_catalog_hides_archived_listings(listing_factory: Callable[..., Resource]) -> None:
+    """Функция, проверяющая отсутствие архивных объявлений в клиентском каталоге"""
+
+    client = APIClient()
+    client.force_authenticate(user=User.objects.create_user(username="client"))
+    visible = listing_factory(moderation_status=ModerationStatus.APPROVED)
+    listing_factory(moderation_status=ModerationStatus.APPROVED, status=ResourceStatus.ARCHIVED)
+
+    response = client.get(CATALOG_URL)
+
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()["results"]] == [visible.pk]
 
 
 def test_catalog_applies_moderation_before_search_pagination(

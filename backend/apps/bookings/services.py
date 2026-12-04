@@ -3,11 +3,24 @@ from datetime import datetime
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts.models import User
-from apps.bookings.exceptions import BookingConflict, BookingValidationError, ResourceUnavailable
-from apps.bookings.models import Booking, BookingStatus, Resource
+from apps.bookings.exceptions import (
+    BookingConflict,
+    BookingValidationError,
+    CategoryInUse,
+    ReferenceInUse,
+    ResourceUnavailable,
+)
+from apps.bookings.models import (
+    Booking,
+    BookingStatus,
+    Category,
+    Reference,
+    Resource,
+    ResourceStatus,
+)
 from apps.bookings.selectors import bookable_resource_list
 
 
@@ -103,3 +116,108 @@ def cancel_booking(*, user: User, booking_id: int) -> Booking:
         booking.status = BookingStatus.CANCELLED
         booking.save(update_fields=["status", "updated_at"])
         return booking
+
+
+def _category_save(*, category: Category) -> Category:
+    """Функция, сохраняющая категорию и обрабатывающая одновременное создание одинаковых slug"""
+
+    category.slug = category.slug.lower()
+    try:
+        with transaction.atomic():
+            category.full_clean()
+            category.save()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+        if constraint == f"{Category._meta.db_table}_slug_key":
+            raise ValidationError({"slug": ["A category with this slug already exists."]}) from exc
+        raise
+    return category
+
+
+def category_create(
+    *, name: str, slug: str, description: str = "", is_active: bool = True
+) -> Category:
+    """Функция, создающая категорию с уникальным slug"""
+
+    return _category_save(
+        category=Category(name=name, slug=slug, description=description, is_active=is_active)
+    )
+
+
+@transaction.atomic
+def category_update(*, category_id: int, **fields: object) -> Category:
+    """Функция, изменяющая переданные свойства категории"""
+
+    category = Category.objects.select_for_update().get(pk=category_id)
+    for field in ("name", "slug", "description", "is_active"):
+        if field in fields:
+            setattr(category, field, fields[field])
+    return _category_save(category=category)
+
+
+@transaction.atomic
+def category_delete(*, category_id: int) -> None:
+    """Функция, удаляющая категорию при отсутствии неархивных объявлений"""
+
+    category = Category.objects.select_for_update().get(pk=category_id)
+    statuses = (
+        category.resources.select_for_update().order_by("pk").values_list("status", flat=True)
+    )
+    count = sum(status != ResourceStatus.ARCHIVED for status in statuses)
+    if count:
+        raise CategoryInUse(
+            f"Category is used by {count} non-archived listing(s). "
+            "Archive these listings before deleting the category."
+        )
+    category.delete()
+
+
+def _reference_save(*, reference: Reference) -> Reference:
+    """Функция, сохраняющая значение справочника с проверкой уникальности при гонке"""
+
+    try:
+        with transaction.atomic():
+            reference.full_clean()
+            reference.save()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+        if constraint == "reference_type_value_unique":
+            raise ValidationError(
+                {"value": ["This value already exists in the selected reference type."]}
+            ) from exc
+        raise
+    return reference
+
+
+def reference_create(*, reference_type: str, value: str, is_active: bool = True) -> Reference:
+    """Функция, создающая значение указанного справочника"""
+
+    return _reference_save(
+        reference=Reference(type=reference_type, value=value, is_active=is_active)
+    )
+
+
+@transaction.atomic
+def reference_update(*, reference_id: int, **fields: object) -> Reference:
+    """Функция, изменяющая переданные свойства значения справочника"""
+
+    reference = Reference.objects.select_for_update().get(pk=reference_id)
+    if "reference_type" in fields:
+        reference.type = fields["reference_type"]
+    for field in ("value", "is_active"):
+        if field in fields:
+            setattr(reference, field, fields[field])
+    return _reference_save(reference=reference)
+
+
+@transaction.atomic
+def reference_delete(*, reference_id: int) -> None:
+    """Функция, удаляющая значение справочника при отсутствии связей с ресурсами"""
+
+    reference = Reference.objects.select_for_update().get(pk=reference_id)
+    count = reference.resources.count()
+    if count:
+        raise ReferenceInUse(
+            f"Reference is used by {count} listing(s). Deactivate it with is_active=false."
+        )
+    reference.delete()

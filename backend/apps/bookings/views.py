@@ -1,24 +1,11 @@
-from typing import Any
-
-from django.db.models import QuerySet
 from django.utils.decorators import method_decorator
 from django.utils.translation import override
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.permissions import IsAdminRole
-from apps.bookings.catalog_apis import ListingListApi
-from apps.bookings.selectors import resource_list
-from apps.bookings.serializers import (
-    AdminListingQuerySerializer,
-    AdminListingReadSerializer,
-    BookingCreateSerializer,
-    BookingReadSerializer,
-)
+from apps.bookings.serializers import BookingCreateSerializer, BookingReadSerializer
 from apps.bookings.services import cancel_booking, create_booking, list_user_bookings
 
 
@@ -58,16 +45,3 @@ class BookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
     def cancel(self, request, pk=None):
         booking = cancel_booking(user=request.user, booking_id=self._parse_booking_id(pk))
         return Response(BookingReadSerializer(booking).data)
-
-
-class AdminListingListApi(ListingListApi):
-    """Класс, возвращающий администратору список объявлений"""
-
-    permission_classes = [IsAuthenticated, IsAdminRole]
-    InputSerializer = AdminListingQuerySerializer
-    OutputSerializer = AdminListingReadSerializer
-
-    def get_listings(self, request: Request, params: dict[str, Any]) -> tuple[int, QuerySet]:
-        """Метод, возвращающий страницу объявлений с учётом административных фильтров"""
-
-        return resource_list(**params)

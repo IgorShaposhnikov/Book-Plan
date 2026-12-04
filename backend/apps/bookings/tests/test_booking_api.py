@@ -7,7 +7,14 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Role
 from apps.bookings.exceptions import BookingConflict, BookingValidationError, ResourceUnavailable
-from apps.bookings.models import Booking, BookingStatus, ModerationStatus, Resource, ResourceKind
+from apps.bookings.models import (
+    Booking,
+    BookingStatus,
+    ModerationStatus,
+    Resource,
+    ResourceKind,
+    ResourceStatus,
+)
 from apps.bookings.services import cancel_booking, create_booking
 
 pytestmark = pytest.mark.django_db
@@ -269,6 +276,7 @@ def test_service_validates_without_serializer(user, resource, times, case):
     "attribute, value, exception_class, expected_code",
     [
         ("is_active", False, ResourceUnavailable, "RESOURCE_UNAVAILABLE"),
+        ("status", ResourceStatus.ARCHIVED, ResourceUnavailable, "RESOURCE_UNAVAILABLE"),
         ("capacity", 1, BookingValidationError, "CAPACITY_EXCEEDED"),
     ],
 )

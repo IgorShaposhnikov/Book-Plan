@@ -1,79 +1,146 @@
-from django.core.paginator import EmptyPage, Paginator
+from datetime import date, datetime, time
+
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 
 from apps.accounts.models import Role
-from apps.bookings.models import ModerationStatus, Resource
-
-
-def _filter_resources(
-    resources: QuerySet[Resource], *, category: str | None, search: str
-) -> QuerySet[Resource]:
-    """Функция, применяющая к объявлениям общие фильтры по категории и названию"""
-
-    if category is not None:
-        resources = resources.filter(kind=category)
-    if search:
-        resources = resources.filter(name__icontains=search)
-    return resources
-
-
-def _resource_page(
-    resources: QuerySet[Resource], *, page: int, page_size: int
-) -> tuple[int, QuerySet[Resource]]:
-    """Функция, возвращающая количество объявлений и страницу, пустую за пределами диапазона"""
-
-    paginator = Paginator(resources, page_size)
-    try:
-        return paginator.count, paginator.page(page).object_list
-    except EmptyPage:
-        return paginator.count, resources.none()
+from apps.bookings.models import (
+    Booking,
+    Category,
+    ModerationStatus,
+    Reference,
+    Resource,
+    ResourceStatus,
+)
 
 
 def resource_list(
     *,
+    status: str | None = None,
     moderation_status: str | None = None,
     category: str | None = None,
     provider: int | None = None,
-    is_active: bool | None = None,
     search: str = "",
-    page: int = 1,
-    page_size: int = 20,
-) -> tuple[int, QuerySet[Resource]]:
-    """Функция, возвращающая количество найденных объявлений и выбранную страницу"""
+) -> QuerySet[Resource]:
+    """Функция, выбирающая объявления по фильтрам в порядке даты создания"""
 
-    resources = _filter_resources(
-        Resource.objects.order_by("-created_at", "-pk"), category=category, search=search
-    )
+    resources = Resource.objects.order_by("-created_at", "-pk")
+    if status is not None:
+        resources = resources.filter(status=status)
     if moderation_status is not None:
         resources = resources.filter(moderation_status=moderation_status)
+    if category is not None:
+        resources = resources.filter(kind=category)
     if provider is not None:
         resources = resources.filter(manager_id=provider)
-    if is_active is not None:
-        resources = resources.filter(is_active=is_active)
-    return _resource_page(resources, page=page, page_size=page_size)
+    if search:
+        resources = resources.filter(name__icontains=search)
+
+    return resources
 
 
-def bookable_resource_list() -> QuerySet[Resource]:
-    """Функция, возвращающая активные одобренные объявления с действующим поставщиком"""
+def _bookable_filter() -> Q:
+    """Функция, описывающая условия, при которых объявление видно в каталоге и доступно для брони"""
 
     has_active_provider = Q(manager__isnull=True) | Q(
         manager__is_active=True, manager__role=Role.MANAGER
     )
-    return Resource.objects.filter(
-        has_active_provider, moderation_status=ModerationStatus.APPROVED, is_active=True
+    return has_active_provider & Q(
+        moderation_status=ModerationStatus.APPROVED,
+        status=ResourceStatus.ACTIVE,
+        is_active=True,
     )
 
 
-def catalog_resource_list(
+def bookable_resource_list() -> QuerySet[Resource]:
+    """Функция, выбирающая действующие одобренные объявления с действующим поставщиком"""
+
+    return Resource.objects.filter(_bookable_filter())
+
+
+def catalog_resource_list(*, category: str | None = None, search: str = "") -> QuerySet[Resource]:
+    """Функция, выбирающая объявления клиентского каталога, доступные для бронирования"""
+
+    return resource_list(category=category, search=search).filter(_bookable_filter())
+
+
+def _day_start(*, day: date) -> datetime:
+    """Функция, возвращающая начало указанного дня в часовом поясе проекта"""
+
+    return timezone.make_aware(datetime.combine(day, time.min))
+
+
+def booking_list(
     *,
+    status: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     category: str | None = None,
-    search: str = "",
-    page: int = 1,
-    page_size: int = 20,
-) -> tuple[int, QuerySet[Resource]]:
-    """Функция, возвращающая страницу объявлений каталога, доступных для бронирования"""
+    provider_id: int | None = None,
+    client_id: int | None = None,
+    ordering: str = "-created_at",
+) -> QuerySet[Booking]:
+    """Функция, выбирающая брони платформы по фильтрам и порядку сортировки
 
-    resources = _filter_resources(
-        bookable_resource_list().order_by("-created_at", "-pk"), category=category, search=search
+    Даты задают отрезок дней включительно: в выборку попадают брони, период которых
+    хотя бы частично приходится на эти дни
+    """
+
+    bookings = Booking.objects.select_related("resource", "user")
+
+    if status is not None:
+        bookings = bookings.filter(status=status)
+
+    if date_from is not None:
+        bookings = bookings.filter(end_at__gt=_day_start(day=date_from))
+
+    if date_to is not None:
+        bookings = bookings.filter(start_at__date__lte=date_to)
+
+    if category is not None:
+        bookings = bookings.filter(resource__kind=category)
+
+    if provider_id is not None:
+        bookings = bookings.filter(resource__manager_id=provider_id)
+
+    if client_id is not None:
+        bookings = bookings.filter(user_id=client_id)
+
+    secondary_ordering = "-id" if ordering.startswith("-") else "id"
+    return bookings.order_by(ordering, secondary_ordering)
+
+
+def booking_get(*, booking_id: int) -> Booking | None:
+    """Функция, получающая бронь с клиентом, ресурсом и менеджером ресурса при её наличии"""
+
+    return (
+        Booking.objects.select_related("resource", "resource__manager", "user")
+        .filter(pk=booking_id)
+        .first()
     )
-    return _resource_page(resources, page=page, page_size=page_size)
+
+
+def category_list(*, search: str = "") -> QuerySet[Category]:
+    """Функция, выбирающая категории с поиском и стабильным порядком сортировки"""
+
+    categories = Category.objects.order_by("name", "pk")
+    if search:
+        categories = categories.filter(
+            Q(name__icontains=search) | Q(slug__icontains=search) | Q(description__icontains=search)
+        )
+    return categories
+
+
+def category_get(*, category_id: int) -> Category | None:
+    """Функция, возвращающая категорию по идентификатору"""
+
+    return Category.objects.filter(pk=category_id).first()
+
+
+def reference_list(*, reference_type: str | None = None) -> QuerySet[Reference]:
+    """Функция, выбирающая значения справочника по типу в стабильном порядке"""
+
+    references = Reference.objects.order_by("type", "value", "pk")
+    if reference_type is not None:
+        references = references.filter(type=reference_type)
+    return references
