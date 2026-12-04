@@ -55,6 +55,7 @@ def test_change_form_post_does_not_change_is_active(admin_client: Client, resour
         "kind": resource.kind,
         "name": "Room 102",
         "capacity": 4,
+        "status": resource.status,
         "manager": "",
         "moderation_status": resource.moderation_status,
         "rejection_reason": "",
