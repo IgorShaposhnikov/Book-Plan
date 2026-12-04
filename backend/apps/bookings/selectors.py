@@ -31,6 +31,12 @@ def resource_list(
     return resources
 
 
+def resource_get(*, resource_id: int) -> Resource | None:
+    """Функция, возвращающая объявление по идентификатору при его наличии"""
+
+    return Resource.objects.filter(pk=resource_id).first()
+
+
 def _day_start(*, day: date) -> datetime:
     """Функция, возвращающая начало указанного дня в часовом поясе проекта"""
 

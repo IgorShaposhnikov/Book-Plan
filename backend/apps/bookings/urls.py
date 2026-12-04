@@ -9,7 +9,10 @@ from apps.bookings.apis import (
     CategoryDetailApi,
     CategoryListApi,
     CategoryUpdateApi,
+    ListingApproveApi,
+    ListingHideApi,
     ListingListApi,
+    ListingRejectApi,
     ReferenceCreateApi,
     ReferenceDeleteApi,
     ReferenceListApi,
@@ -39,6 +42,21 @@ urlpatterns = [
         name="admin-booking-detail",
     ),
     path("admin/listings/", ListingListApi.as_view(), name="admin-listing-list"),
+    path(
+        "admin/listings/<str:resource_id>/approve/",
+        ListingApproveApi.as_view(),
+        name="admin-listing-approve",
+    ),
+    path(
+        "admin/listings/<str:resource_id>/reject/",
+        ListingRejectApi.as_view(),
+        name="admin-listing-reject",
+    ),
+    path(
+        "admin/listings/<str:resource_id>/hide/",
+        ListingHideApi.as_view(),
+        name="admin-listing-hide",
+    ),
     path(
         "admin/categories/",
         api_methods(methods={"GET": CategoryListApi, "POST": CategoryCreateApi}),
