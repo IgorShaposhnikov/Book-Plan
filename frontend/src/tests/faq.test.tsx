@@ -70,7 +70,7 @@ describe('FAQ: TG-142 / TG-143', () => {
     expect(footer).not.toBeNull()
     expect(cta.compareDocumentPosition(faq) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(faq.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(faq.querySelectorAll('button')).toHaveLength(12)
+    expect(faq.querySelectorAll('button')).toHaveLength(FAQS.length)
     expect(faq.querySelector('h2')?.textContent).toBe('Частые вопросы')
   })
 })
