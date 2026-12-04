@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
@@ -6,7 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
-from apps.bookings.models import Booking, BookingStatus, Resource
+from apps.bookings.models import Booking, BookingStatus, ModerationStatus, Resource
 
 pytestmark = pytest.mark.django_db
 
@@ -18,6 +19,13 @@ def admin_client() -> APIClient:
     client = APIClient()
     client.force_authenticate(user=User.objects.create_user(username="admin", role=Role.ADMIN))
     return client
+
+
+@pytest.fixture
+def approved_listing(listing_factory: Callable[..., Resource]) -> Resource:
+    """Функция, создающая активное одобренное объявление"""
+
+    return listing_factory(moderation_status=ModerationStatus.APPROVED)
 
 
 @pytest.fixture
@@ -57,11 +65,11 @@ def _booking_payload(resource: Resource, *, days: int) -> dict:
 
 
 def test_deactivated_resource_rejects_new_booking(
-    admin_client: APIClient, client_api: APIClient, listing_factory
+    admin_client: APIClient, client_api: APIClient, approved_listing: Resource
 ) -> None:
     """Функция, проверяющая отказ в новой брони после деактивации ресурса"""
 
-    resource = listing_factory()
+    resource = approved_listing
     _set_active(admin_client, resource, active=False)
 
     response = client_api.post("/api/v1/bookings/", _booking_payload(resource, days=2))
@@ -72,11 +80,11 @@ def test_deactivated_resource_rejects_new_booking(
 
 
 def test_deactivation_keeps_existing_booking_for_client(
-    admin_client: APIClient, client_api: APIClient, listing_factory
+    admin_client: APIClient, client_api: APIClient, approved_listing: Resource
 ) -> None:
     """Функция, проверяющая, что бронь, сделанная до деактивации, остаётся у клиента"""
 
-    resource = listing_factory()
+    resource = approved_listing
     created = client_api.post("/api/v1/bookings/", _booking_payload(resource, days=2))
     assert created.status_code == 201, created.data
 
@@ -90,11 +98,11 @@ def test_deactivation_keeps_existing_booking_for_client(
 
 
 def test_reactivated_resource_accepts_booking_again(
-    admin_client: APIClient, client_api: APIClient, listing_factory
+    admin_client: APIClient, client_api: APIClient, approved_listing: Resource
 ) -> None:
     """Функция, проверяющая, что после повторной активации ресурс снова можно забронировать"""
 
-    resource = listing_factory()
+    resource = approved_listing
     _set_active(admin_client, resource, active=False)
     rejected = client_api.post("/api/v1/bookings/", _booking_payload(resource, days=2))
     assert rejected.status_code == 400
@@ -104,3 +112,58 @@ def test_reactivated_resource_accepts_booking_again(
 
     assert response.status_code == 201, response.data
     assert Booking.objects.get().resource_id == resource.pk
+
+
+@pytest.mark.parametrize("params", [{}, {"search": "meeting"}, {"category": "UNIVERSITY_ROOM"}])
+def test_deactivated_resource_is_hidden_in_catalog_until_activated(
+    admin_client: APIClient,
+    client_api: APIClient,
+    approved_listing: Resource,
+    params: dict[str, str],
+) -> None:
+    """Функция, проверяющая, что каталог, поиск и фильтр не возвращают неактивный ресурс"""
+
+    url = reverse("catalog-listing-list")
+    assert client_api.get(url, params).data["count"] == 1
+
+    _set_active(admin_client, approved_listing, active=False)
+    hidden = client_api.get(url, params)
+    assert hidden.status_code == 200
+    assert hidden.data["results"] == []
+
+    _set_active(admin_client, approved_listing, active=True)
+    visible = client_api.get(url, params)
+    assert [row["id"] for row in visible.data["results"]] == [approved_listing.pk]
+
+
+def test_provider_sees_own_deactivated_resource_marked_inactive(
+    admin_client: APIClient, listing_factory: Callable[..., Resource]
+) -> None:
+    """Функция, проверяющая, что поставщик видит свой неактивный ресурс с отметкой"""
+
+    provider = User.objects.create_user(username="provider", role=Role.MANAGER)
+    resource = listing_factory(manager=provider, moderation_status=ModerationStatus.APPROVED)
+    _set_active(admin_client, resource, active=False)
+    provider_api = APIClient()
+    provider_api.force_authenticate(user=provider)
+
+    response = provider_api.get(reverse("provider-listing-list"))
+
+    assert response.status_code == 200
+    assert [(row["id"], row["is_active"]) for row in response.data["results"]] == [
+        (resource.pk, False)
+    ]
+
+
+def test_admin_list_shows_active_and_deactivated_resources(
+    admin_client: APIClient, listing_factory: Callable[..., Resource]
+) -> None:
+    """Функция, проверяющая, что администратор видит ресурсы независимо от активности"""
+
+    active, inactive = listing_factory(), listing_factory()
+    _set_active(admin_client, inactive, active=False)
+
+    response = admin_client.get(reverse("admin-listing-list"))
+
+    assert response.status_code == 200
+    assert {row["id"] for row in response.data["results"]} == {active.pk, inactive.pk}
