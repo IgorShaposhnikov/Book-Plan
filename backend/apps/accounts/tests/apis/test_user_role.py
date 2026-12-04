@@ -16,15 +16,6 @@ def admin_user() -> User:
 
 
 @pytest.fixture
-def admin_client(admin_user: User) -> APIClient:
-    """Функция, создающая клиент с правами администратора"""
-
-    client = APIClient()
-    client.force_authenticate(user=admin_user)
-    return client
-
-
-@pytest.fixture
 def target_user() -> User:
     """Функция, создающая клиента, роль которого меняется"""
 
@@ -143,6 +134,18 @@ def test_missing_user_returns_404(admin_client: APIClient) -> None:
 
     assert response.status_code == 404
     assert response.data["code"] == "NOT_FOUND"
+    assert AuditLog.objects.count() == 0
+
+
+@pytest.mark.parametrize("invalid_id", [0, -1, 2**63])
+def test_invalid_user_id_returns_400(admin_client: APIClient, invalid_id: int) -> None:
+    """Функция, проверяющая ошибку 400 для идентификатора вне допустимого диапазона"""
+
+    response = patch_role(admin_client, invalid_id, {"role": "Client"})
+
+    assert response.status_code == 400
+    assert response.data["code"] == "VALIDATION_ERROR"
+    assert "id" in response.data["details"]
     assert AuditLog.objects.count() == 0
 
 

@@ -16,15 +16,6 @@ def admin_user() -> User:
     return User.objects.create_user(username="admin", password="test-pass", role=Role.ADMIN)
 
 
-@pytest.fixture
-def admin_client(admin_user: User) -> APIClient:
-    """Функция, создающая API-клиент с правами администратора"""
-
-    client = APIClient()
-    client.force_authenticate(user=admin_user)
-    return client
-
-
 def test_user_detail_returns_extended_fields(admin_client: APIClient) -> None:
     """Функция, проверяющая состав карточки, статус блокировки и отсутствие секретов"""
 
@@ -82,7 +73,7 @@ def test_user_detail_returns_404_for_missing_id(admin_client: APIClient) -> None
     assert response.data["details"] == {}
 
 
-@pytest.mark.parametrize("invalid_id", ["abc", "0", "-1", "1.5"])
+@pytest.mark.parametrize("invalid_id", ["abc", "0", "-1", "1.5", "9223372036854775808"])
 def test_user_detail_returns_400_for_invalid_id(admin_client: APIClient, invalid_id: str) -> None:
     """Функция, проверяющая валидацию идентификатора из адреса запроса"""
 

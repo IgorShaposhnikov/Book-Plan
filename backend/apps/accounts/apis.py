@@ -8,7 +8,7 @@ from apps.accounts.models import Role, User
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.selectors import user_get, user_get_display_name, user_list
 from apps.accounts.services import user_block, user_role_change, user_unblock
-from apps.common.pagination import PaginationInputSerializer, paginated_response_data
+from apps.common.pagination import MAX_DB_ID, PaginationInputSerializer, paginated_response_data
 
 
 def role_parse(value: str) -> str:
@@ -89,7 +89,7 @@ class UserDetailApi(APIView):
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя из адреса запроса"""
 
-        id = serializers.IntegerField(min_value=1)
+        id = serializers.IntegerField(min_value=1, max_value=MAX_DB_ID)
 
     class OutputSerializer(serializers.Serializer):
         """Класс, представляющий расширенные данные пользователя в ответе API"""
@@ -127,7 +127,7 @@ class UserBlockApi(APIView):
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя для блокировки"""
 
-        id = serializers.IntegerField(min_value=1)
+        id = serializers.IntegerField(min_value=1, max_value=MAX_DB_ID)
 
     class OutputSerializer(serializers.Serializer):
         """Класс, представляющий статус пользователя после блокировки"""
@@ -155,7 +155,7 @@ class UserUnblockApi(APIView):
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя для разблокировки"""
 
-        id = serializers.IntegerField(min_value=1)
+        id = serializers.IntegerField(min_value=1, max_value=MAX_DB_ID)
 
     class OutputSerializer(serializers.Serializer):
         """Класс, представляющий статус пользователя после разблокировки"""
@@ -183,7 +183,7 @@ class UserRoleChangeApi(APIView):
     class InputSerializer(serializers.Serializer):
         """Класс, проверяющий идентификатор пользователя и новую роль"""
 
-        id = serializers.IntegerField(min_value=1)
+        id = serializers.IntegerField(min_value=1, max_value=MAX_DB_ID)
         role = serializers.CharField()
 
         def validate_role(self, value: str) -> str:

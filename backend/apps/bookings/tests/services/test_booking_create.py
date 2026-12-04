@@ -170,3 +170,27 @@ def test_booking_create_rejects_resource_of_removed_provider(user, resource, tim
     with pytest.raises(ResourceUnavailable):
         booking_create(user=user, resource=resource, start_at=start, end_at=end, guests=2)
     assert not Booking.objects.exists()
+
+
+@pytest.mark.django_db
+def test_archived_listing_cannot_receive_a_new_booking() -> None:
+    """Функция, проверяющая недоступность архивного объявления для нового бронирования"""
+
+    resource = Resource.objects.create(
+        name="Room",
+        kind=ResourceKind.HOTEL_ROOM,
+        capacity=2,
+        status=ResourceStatus.ARCHIVED,
+    )
+    user = User.objects.create_user(username="client")
+    start = timezone.now() + timedelta(days=1)
+
+    with pytest.raises(ResourceUnavailable):
+        booking_create(
+            user=user,
+            resource=resource,
+            start_at=start,
+            end_at=start + timedelta(hours=1),
+            guests=1,
+        )
+    assert not Booking.objects.exists()

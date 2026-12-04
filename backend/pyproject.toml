@@ -26,4 +26,6 @@ extend-exclude = "/migrations/"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.django.base"
+testpaths = ["apps"]
+addopts = "--import-mode=importlib --strict-markers"
 filterwarnings = ["ignore:No directory at:UserWarning"]
