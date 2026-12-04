@@ -92,7 +92,8 @@ def test_activation_round_trip_updates_catalog_and_booking_access(
     payload["start_at"] = (start + timedelta(days=1)).isoformat()
     payload["end_at"] = (start + timedelta(days=1, hours=1)).isoformat()
     blocked = client.post("/api/v1/bookings/", payload, format="json")
-    assert blocked.status_code in (400, 409)
+    assert blocked.status_code == 400
+    assert blocked.json()["code"] == "RESOURCE_UNAVAILABLE"
     assert list(Booking.objects.values()) == [original]
     inactive_state = Resource.objects.values().get(pk=resource.pk)
     assert admin_client.post(f"/api/v1/admin/listings/{resource.pk}/deactivate/").status_code == 200
