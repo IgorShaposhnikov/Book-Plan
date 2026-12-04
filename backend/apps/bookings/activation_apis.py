@@ -9,8 +9,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsAdminRole
 from apps.bookings.models import BookingStatus, Resource
 from apps.bookings.services import resource_activate, resource_deactivate
-
-MAX_DB_ID = 2**63 - 1
+from apps.common.pagination import MAX_DB_ID
 
 
 class AdminListingActivationApi(APIView):

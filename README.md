@@ -210,3 +210,6 @@ Book-Plan/
 ## Документация
 
 - [API пользователей для администратора](docs/api-users.md)
+- [API категорий для администратора](docs/api-admin-categories.md)
+- [API объявлений для администратора](docs/api-admin-listings.md)
+- [API справочников для администратора](docs/api-admin-references.md)

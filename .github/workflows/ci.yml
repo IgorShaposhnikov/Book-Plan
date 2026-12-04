@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -132,6 +132,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    # the image is published only when it is going to be deployed, PRs just build it
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,7 +144,7 @@ jobs:
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: github.event_name == 'push'
+        if: env.PUBLISH == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -162,8 +165,69 @@ jobs:
         with:
           context: ./backend
           target: prod
-          push: ${{ github.event_name == 'push' }}
+          push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    runs-on: [self-hosted, book-plan-prod]
+    timeout-minutes: 10
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: http://37.233.80.237:8090
+    steps:
+      - name: Check out compose file
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: docker-compose.prod.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # /opt/book-plan/.env with production secrets lives only on the server;
+      # the deployed IMAGE_TAG is saved there so manual docker compose calls use it too
+      - name: Deploy
+        env:
+          DEPLOY_DIR: /opt/book-plan
+        run: |
+          export IMAGE_TAG="sha-${GITHUB_SHA::7}"
+          install -m 644 docker-compose.prod.yml "$DEPLOY_DIR/docker-compose.yml"
+          cd "$DEPLOY_DIR"
+          docker compose pull backend
+          docker compose up -d --wait db
+          docker compose run --rm -T backend python manage.py migrate --noinput
+          docker compose up -d --wait --remove-orphans
+          sed -i '/^IMAGE_TAG=/d' .env
+          [ -z "$(tail -c1 .env)" ] || echo >> .env
+          echo "IMAGE_TAG=$IMAGE_TAG" >> .env
+
+      - name: Smoke test
+        working-directory: /opt/book-plan
+        run: |
+          port="$(docker compose port backend 8000)"
+          port="${port##*:}"
+          url="http://localhost:$port/admin/login/"
+          for _ in $(seq 10); do curl -fsS -o /dev/null "$url" && exit 0; sleep 3; done
+          echo "::error::$url is not responding"
+          exit 1
+
+      - name: Remove old images
+        if: always()
+        run: >-
+          docker image prune -af
+          --filter "label=org.opencontainers.image.source=https://github.com/${{ github.repository }}"

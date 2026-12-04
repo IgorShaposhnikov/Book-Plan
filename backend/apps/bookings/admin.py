@@ -6,8 +6,14 @@ from .models import Booking, Resource, ResourceActivationLog
 
 @admin.register(Resource)
 class ResourceAdmin(admin.ModelAdmin):
+    """Класс, показывающий ресурсы в админке
+
+    Активность меняется только через сервисы активации, чтобы не обходить журнал
+    """
+
     list_display = ("id", "name", "kind", "capacity", "is_active")
     list_filter = ("kind", "is_active")
+    readonly_fields = ("is_active",)
 
 
 @admin.register(Booking)

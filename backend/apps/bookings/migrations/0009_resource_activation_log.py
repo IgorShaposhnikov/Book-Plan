@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("bookings", "0003_populate_resource_moderation"),
+        ("bookings", "0008_resource_moderation_log"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

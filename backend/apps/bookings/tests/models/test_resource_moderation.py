@@ -13,11 +13,15 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def moderator():
+    """Функция, создающая администратора, который проводит модерацию"""
+
     return User.objects.create_user(username="moderator", role=Role.ADMIN)
 
 
 @pytest.fixture
 def rejected_resource(moderator):
+    """Функция, создающая несохранённое отклонённое объявление с причиной и модератором"""
+
     return Resource(
         name="Rejected room",
         kind=ResourceKind.HOTEL_ROOM,
@@ -67,6 +71,8 @@ def rejected_resource(moderator):
     ],
 )
 def test_inconsistent_moderation_fails_model_validation_and_database(rejected_resource, changes):
+    """Функция, проверяющая отказ в противоречивых данных модерации на уровне модели и базы"""
+
     for field, value in changes.items():
         setattr(rejected_resource, field, value)
 
@@ -78,6 +84,8 @@ def test_inconsistent_moderation_fails_model_validation_and_database(rejected_re
 
 @pytest.mark.parametrize("status", ModerationStatus.values)
 def test_consistent_moderation_can_be_validated_and_saved(rejected_resource, status):
+    """Функция, проверяющая сохранение согласованных данных модерации для каждого статуса"""
+
     rejected_resource.moderation_status = status
     if status != ModerationStatus.REJECTED:
         rejected_resource.rejection_reason = ""
@@ -92,6 +100,8 @@ def test_consistent_moderation_can_be_validated_and_saved(rejected_resource, sta
 
 
 def test_moderation_constraint_also_applies_to_queryset_updates(rejected_resource):
+    """Функция, проверяющая, что ограничение модерации действует и на массовые обновления"""
+
     rejected_resource.save()
 
     with pytest.raises(IntegrityError), transaction.atomic():
@@ -102,6 +112,8 @@ def test_moderation_constraint_also_applies_to_queryset_updates(rejected_resourc
 
 
 def test_moderator_deletion_preserves_moderation_history(rejected_resource, moderator):
+    """Функция, проверяющая запрет удаления модератора, чьи решения сохранены в объявлениях"""
+
     rejected_resource.save()
 
     with pytest.raises(ProtectedError):
@@ -113,6 +125,8 @@ def test_moderator_deletion_preserves_moderation_history(rejected_resource, mode
 
 @pytest.mark.django_db(transaction=True)
 def test_resource_moderation_migration_preserves_existing_visibility():
+    """Функция, проверяющая, что миграция сохраняет видимость существующих объявлений"""
+
     before = [("bookings", "0001_initial")]
     schema = [("bookings", "0002_resource_moderation")]
     after = [("bookings", "0003_populate_resource_moderation")]
@@ -133,10 +147,11 @@ def test_resource_moderation_migration_preserves_existing_visibility():
         assert set(schema_resource.objects.values_list("moderation_status", flat=True)) == {
             ModerationStatus.PENDING
         }
-        MigrationExecutor(connection).migrate(after)
+        migrated_apps = MigrationExecutor(connection).migrate(after).apps
+        migrated_resource = migrated_apps.get_model("bookings", "Resource")
 
-        active_listing = Resource.objects.get(pk=active.pk)
-        inactive_listing = Resource.objects.get(pk=inactive.pk)
+        active_listing = migrated_resource.objects.get(pk=active.pk)
+        inactive_listing = migrated_resource.objects.get(pk=inactive.pk)
         assert active_listing.moderation_status == ModerationStatus.APPROVED
         assert active_listing.is_active is True
         assert inactive_listing.moderation_status == ModerationStatus.HIDDEN
@@ -146,7 +161,7 @@ def test_resource_moderation_migration_preserves_existing_visibility():
         active_listing.full_clean()
         inactive_listing.full_clean()
 
-        new_listing = Resource.objects.create(
+        new_listing = migrated_resource.objects.create(
             name="New room", kind=ResourceKind.HOTEL_ROOM, capacity=2
         )
         new_listing.refresh_from_db()

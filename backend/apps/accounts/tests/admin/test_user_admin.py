@@ -130,6 +130,8 @@ def test_role_change_rejected_by_service_rolls_back_all_changes(
     """Функция, проверяющая откат всех изменений формы, если сервис отклонил смену роли"""
 
     def reject_role_change(**kwargs: Any) -> User:
+        """Функция, имитирующая отказ сервиса сменить роль"""
+
         raise SelfAdminDemotionForbidden()
 
     monkeypatch.setattr("apps.accounts.admin.user_role_change", reject_role_change)
