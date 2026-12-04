@@ -31,11 +31,75 @@ class BookingStatus(models.TextChoices):
     COMPLETED = "COMPLETED", "Завершено"
 
 
+class ResourceStatus(models.TextChoices):
+    """Класс, перечисляющий состояния объявления в его жизненном цикле"""
+
+    ACTIVE = "ACTIVE", "Действующее"
+    ARCHIVED = "ARCHIVED", "Архивное"
+
+
 class TsTzRange(models.Func):
     """Класс, склеивающий начало и конец брони в один отрезок времени PostgreSQL"""
 
     function = "TSTZRANGE"
     output_field = DateTimeRangeField()
+
+
+class Category(BaseModel):
+    """Класс, описывающий категорию объявлений"""
+
+    name = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=255, unique=True)
+    description = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        """Класс, задающий ограничения и порядок категорий"""
+
+        ordering = ("name", "pk")
+        constraints = [
+            models.CheckConstraint(condition=Q(name__regex=r"\S"), name="category_name_not_blank"),
+        ]
+
+    def __str__(self) -> str:
+        """Метод, возвращающий название категории"""
+
+        return self.name
+
+
+class ReferenceType(models.TextChoices):
+    """Класс, перечисляющий допустимые типы базовых справочников"""
+
+    LOCATION_TYPE = "location_type", "Тип помещения"
+    EQUIPMENT_UNIT = "equipment_unit", "Единица оборудования"
+
+
+class Reference(BaseModel):
+    """Класс, описывающий значение базового справочника"""
+
+    type = models.CharField(max_length=64, db_index=True, choices=ReferenceType.choices)
+    value = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        """Класс, задающий ограничения и порядок значений справочников"""
+
+        ordering = ("type", "value", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("type", "value"), name="reference_type_value_unique"),
+            models.CheckConstraint(
+                condition=Q(type__in=ReferenceType.values), name="reference_type_valid"
+            ),
+            models.CheckConstraint(condition=Q(type__regex=r"\S"), name="reference_type_not_blank"),
+            models.CheckConstraint(
+                condition=Q(value__regex=r"\S"), name="reference_value_not_blank"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Метод, возвращающий значение справочника"""
+
+        return self.value
 
 
 class Resource(BaseModel):
@@ -45,6 +109,17 @@ class Resource(BaseModel):
     name = models.CharField(max_length=255)
     capacity = models.PositiveIntegerField()
     is_active = models.BooleanField(default=True)
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resources",
+    )
+    status = models.CharField(
+        max_length=16, choices=ResourceStatus.choices, default=ResourceStatus.ACTIVE
+    )
+    references = models.ManyToManyField(Reference, blank=True, related_name="resources")
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -105,6 +180,9 @@ class Resource(BaseModel):
                     )
                 ),
                 name="resource_moderation_details_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=ResourceStatus.values), name="resource_status_valid"
             ),
         ]
 

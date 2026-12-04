@@ -1,23 +1,24 @@
 from datetime import date, datetime, time
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from apps.bookings.models import Booking, Resource
+from apps.bookings.models import Booking, Category, Reference, Resource
 
 
 def resource_list(
     *,
+    status: str | None = None,
     moderation_status: str | None = None,
     category: str | None = None,
     provider: int | None = None,
     search: str = "",
-    page: int = 1,
-    page_size: int = 20,
-) -> tuple[int, QuerySet[Resource]]:
-    """Функция, возвращающая количество найденных объявлений и выбранную страницу"""
+) -> QuerySet[Resource]:
+    """Функция, выбирающая объявления по фильтрам в порядке даты создания"""
 
     resources = Resource.objects.order_by("-created_at", "-pk")
+    if status is not None:
+        resources = resources.filter(status=status)
     if moderation_status is not None:
         resources = resources.filter(moderation_status=moderation_status)
     if category is not None:
@@ -27,11 +28,7 @@ def resource_list(
     if search:
         resources = resources.filter(name__icontains=search)
 
-    count = resources.count()
-    start = (page - 1) * page_size
-    if start >= count:
-        return count, resources.none()
-    return count, resources[start : start + page_size]
+    return resources
 
 
 def _day_start(*, day: date) -> datetime:
@@ -88,3 +85,29 @@ def booking_get(*, booking_id: int) -> Booking | None:
         .filter(pk=booking_id)
         .first()
     )
+
+
+def category_list(*, search: str = "") -> QuerySet[Category]:
+    """Функция, выбирающая категории с поиском и стабильным порядком сортировки"""
+
+    categories = Category.objects.order_by("name", "pk")
+    if search:
+        categories = categories.filter(
+            Q(name__icontains=search) | Q(slug__icontains=search) | Q(description__icontains=search)
+        )
+    return categories
+
+
+def category_get(*, category_id: int) -> Category | None:
+    """Функция, возвращающая категорию по идентификатору"""
+
+    return Category.objects.filter(pk=category_id).first()
+
+
+def reference_list(*, reference_type: str | None = None) -> QuerySet[Reference]:
+    """Функция, выбирающая значения справочника по типу в стабильном порядке"""
+
+    references = Reference.objects.order_by("type", "value", "pk")
+    if reference_type is not None:
+        references = references.filter(type=reference_type)
+    return references
