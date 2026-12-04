@@ -9,6 +9,7 @@ from apps.accounts.models import User
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.selectors import user_get_display_name
 from apps.bookings.models import (
+    REJECTION_REASON_MAX_LENGTH,
     BookingStatus,
     Category,
     ModerationStatus,
@@ -24,6 +25,7 @@ from apps.bookings.selectors import (
     category_get,
     category_list,
     reference_list,
+    resource_get,
     resource_list,
 )
 from apps.bookings.services import (
@@ -33,6 +35,9 @@ from apps.bookings.services import (
     reference_create,
     reference_delete,
     reference_update,
+    resource_approve,
+    resource_hide,
+    resource_reject,
 )
 from apps.common.pagination import MAX_DB_ID, PaginationInputSerializer, paginated_response_data
 
@@ -474,3 +479,88 @@ class ReferenceDeleteApi(APIView):
         except Reference.DoesNotExist as exc:
             raise NotFound() from exc
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ListingApproveApi(APIView):
+    """Класс, одобряющий объявление по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(ObjectIdSerializer):
+        """Класс, проверяющий идентификатор одобряемого объявления"""
+
+    class OutputSerializer(serializers.ModelSerializer):
+        """Класс, представляющий статус объявления и данные о последнем решении"""
+
+        class Meta:
+            """Класс, задающий поля объявления после модерации"""
+
+            model = Resource
+            fields = ("id", "moderation_status", "rejection_reason", "moderated_at", "moderated_by")
+            read_only_fields = fields
+
+    def post(self, request: Request, resource_id: str) -> Response:
+        """Метод, возвращающий объявление после одобрения"""
+
+        serializer = self.InputSerializer(data={"id": resource_id})
+        serializer.is_valid(raise_exception=True)
+        resource = resource_approve(actor=request.user, resource_id=serializer.validated_data["id"])
+        return Response(self.OutputSerializer(resource).data)
+
+
+class ListingHideApi(APIView):
+    """Класс, скрывающий объявление по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(ObjectIdSerializer):
+        """Класс, проверяющий идентификатор скрываемого объявления"""
+
+    class OutputSerializer(ListingApproveApi.OutputSerializer):
+        """Класс, представляющий скрытое объявление"""
+
+    def post(self, request: Request, resource_id: str) -> Response:
+        """Метод, возвращающий объявление после скрытия"""
+
+        serializer = self.InputSerializer(data={"id": resource_id})
+        serializer.is_valid(raise_exception=True)
+        resource = resource_hide(actor=request.user, resource_id=serializer.validated_data["id"])
+        return Response(self.OutputSerializer(resource).data)
+
+
+class StrictCharField(serializers.CharField):
+    """Класс, поля которого принимают только строки без приведения чисел к тексту"""
+
+    def to_internal_value(self, data: object) -> str:
+        """Метод, отклоняющий значения, которые не являются строкой"""
+
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class ListingRejectApi(APIView):
+    """Класс, отклоняющий объявление с причиной по запросу администратора"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    class InputSerializer(serializers.Serializer):
+        """Класс, проверяющий обязательную текстовую причину отклонения"""
+
+        rejection_reason = StrictCharField(max_length=REJECTION_REASON_MAX_LENGTH)
+
+    class OutputSerializer(ListingApproveApi.OutputSerializer):
+        """Класс, представляющий отклонённое объявление"""
+
+    def post(self, request: Request, resource_id: str) -> Response:
+        """Метод, проверяющий объявление и причину и возвращающий объявление после отклонения"""
+
+        resource_pk = _object_id(resource_id)
+        if resource_get(resource_id=resource_pk) is None:
+            raise NotFound()
+        serializer = self.InputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        resource = resource_reject(
+            actor=request.user, resource_id=resource_pk, **serializer.validated_data
+        )
+        return Response(self.OutputSerializer(resource).data)
