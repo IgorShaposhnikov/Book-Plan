@@ -8,6 +8,7 @@ from apps.bookings.models import Booking
 from apps.bookings.selectors import booking_list
 from apps.bookings.serializers import BookingCreateSerializer, BookingReadSerializer
 from apps.bookings.services import booking_cancel, booking_create
+from apps.common.constants import MAX_DB_ID
 
 
 class BookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -20,9 +21,12 @@ class BookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
         """Метод, превращающий идентификатор из адреса в число или сообщающий об отсутствии брони"""
 
         try:
-            return int(value)
+            booking_id = int(value)
         except (TypeError, ValueError) as exc:
             raise NotFound("Booking not found.") from exc
+        if not 1 <= booking_id <= MAX_DB_ID:
+            raise NotFound("Booking not found.")
+        return booking_id
 
     def get_object(self) -> Booking:
         """Метод, проверяющий идентификатор в адресе перед поиском брони клиента"""

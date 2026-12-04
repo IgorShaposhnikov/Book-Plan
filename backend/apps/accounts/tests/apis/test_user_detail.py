@@ -9,13 +9,6 @@ from apps.accounts.models import Role, User
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def admin_user() -> User:
-    """Функция, создающая администратора для проверки защищённого API"""
-
-    return User.objects.create_user(username="admin", password="test-pass", role=Role.ADMIN)
-
-
 def test_user_detail_returns_extended_fields(admin_client: APIClient) -> None:
     """Функция, проверяющая состав карточки, статус блокировки и отсутствие секретов"""
 

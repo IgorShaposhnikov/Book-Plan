@@ -82,16 +82,15 @@ npm run build
 
 Настройки читаются из переменных окружения; значения процесса важнее `.env`.
 
+Значения по умолчанию лежат в `.env.example`. Создайте `.env` копированием, а не вручную: пароль
+`POSTGRES_PASSWORD` должен совпадать с тем, с которым создан том PostgreSQL.
+
 ```bash
-DJANGO_SECRET_KEY=change-me
-DEBUG=1
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
-POSTGRES_DB=book_plan
-POSTGRES_USER=book_plan
-POSTGRES_PASSWORD=book_plan
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
+cp .env.example .env
 ```
+
+Переменные: `DJANGO_SECRET_KEY`, `DEBUG`, `DJANGO_ALLOWED_HOSTS`, `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`.
 
 `DJANGO_ALLOWED_HOSTS` принимает хосты через запятую. `POSTGRES_HOST` равен `localhost` при запуске
 на хосте и `db` внутри Compose. Переменные `POSTGRES_*` читает и контейнер PostgreSQL.

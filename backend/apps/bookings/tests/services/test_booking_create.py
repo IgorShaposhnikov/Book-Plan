@@ -180,6 +180,8 @@ def test_archived_listing_cannot_receive_a_new_booking() -> None:
         name="Room",
         kind=ResourceKind.HOTEL_ROOM,
         capacity=2,
+        is_active=True,
+        moderation_status=ModerationStatus.APPROVED,
         status=ResourceStatus.ARCHIVED,
     )
     user = User.objects.create_user(username="client")

@@ -17,13 +17,6 @@ UNAUTHORIZED_RESPONSE = {
 
 
 @pytest.fixture
-def admin_user() -> User:
-    """Функция, создающая администратора для проверки управления статусом"""
-
-    return User.objects.create_user(username="admin", password="test-pass", role=Role.ADMIN)
-
-
-@pytest.fixture
 def target_user() -> User:
     """Функция, создающая пользователя для изменения статуса"""
 

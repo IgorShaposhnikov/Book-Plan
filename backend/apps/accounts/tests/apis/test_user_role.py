@@ -9,13 +9,6 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def admin_user() -> User:
-    """Функция, создающая администратора для проверки смены роли"""
-
-    return User.objects.create_user(username="admin", password="test-pass", role=Role.ADMIN)
-
-
-@pytest.fixture
 def target_user() -> User:
     """Функция, создающая клиента, роль которого меняется"""
 
