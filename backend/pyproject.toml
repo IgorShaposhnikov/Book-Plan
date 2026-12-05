@@ -17,6 +17,7 @@ dev = [
     "django-stubs>=5.2,<5.3",
     "flake8>=7.5.0",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "pytest-django>=4.9",
 ]
 
@@ -29,3 +30,6 @@ DJANGO_SETTINGS_MODULE = "config.django.base"
 testpaths = ["apps"]
 addopts = "--import-mode=importlib --strict-markers"
 filterwarnings = ["ignore:No directory at:UserWarning"]
+
+[tool.coverage.run]
+omit = ["*/tests/*", "*/migrations/*"]
