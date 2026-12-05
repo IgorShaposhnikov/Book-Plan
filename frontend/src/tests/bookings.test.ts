@@ -1,11 +1,3 @@
-/**
- * Bookings data tests.
- *
- * Validates that the static BOOKINGS data conforms to the
- * `Booking` type imported from `src/types`, ensuring that
- * future changes don't silently miss required fields.
- */
-
 import { describe, it, expect } from 'vitest'
 import { BOOKINGS, BOOKINGS_PREVIEW_NOTE } from '../data/bookings'
 import type { Booking } from '../types'

@@ -1,7 +1,3 @@
-/**
- * Events callout styles: soft green panel + white plan preview card.
- */
-
 .event {
   display: grid;
   grid-template-columns: 1fr 1.05fr;
@@ -76,7 +72,6 @@
     padding: 20px;
   }
 
-  /* Mobile plan items: full-width bordered rows. */
   .chips {
     flex-direction: column;
     gap: 8px;

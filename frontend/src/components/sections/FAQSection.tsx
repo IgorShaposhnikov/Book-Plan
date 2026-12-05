@@ -1,21 +1,9 @@
-/**
- * FAQSection — accordion-style "Частые вопросы" block.
- *
- * Layout matches the design exactly:
- * - Left column: eyebrow + heading + supporting text.
- * - Right column: accordion cards (one open at a time).
- *
- * Design tokens (colors, fonts, spacing) come from src/styles/tokens.css
- * and src/styles/base.css, matching the rest of the landing page.
- */
-
 import { useState } from 'react'
 import { FAQS } from '../../data/faqs'
 import type { FAQItem } from '../../data/faqs'
 import './FAQSection.css'
 
 export interface FAQSectionProps {
-  /** Optional custom list of FAQ items. Defaults to src/data/faqs. */
   items?: FAQItem[]
 }
 

@@ -1,10 +1,3 @@
-/**
- * Header — sticky top bar: logo, main navigation, auth actions.
- * Navigation links come from `src/data/navigation` and point to section ids.
- * On mobile (≤ 1024px) the nav and auth buttons are hidden behind a
- * "Меню" toggle button that slides a panel down when opened.
- */
-
 import { useState } from 'react'
 import { NAV_LINKS } from '../../data/navigation'
 import Button from '../ui/Button'
@@ -28,8 +21,6 @@ export default function Header() {
         </nav>
 
         <div className="header-actions">
-          {/* Authentication is not implemented yet — disabled placeholders.
-              Hidden on mobile by Header.css; the menu panel has its own copy. */}
           <Button variant="ghost" size="sm" disabled title="Раздел в разработке">
             Войти
           </Button>
@@ -63,7 +54,6 @@ export default function Header() {
               </nav>
 
               <div className="mobile-actions">
-                {/* Authentication is not implemented yet — disabled placeholders. */}
                 <Button variant="ghost" size="sm" disabled title="Раздел в разработке">
                   Войти
                 </Button>

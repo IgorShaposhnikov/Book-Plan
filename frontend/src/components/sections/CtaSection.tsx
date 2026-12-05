@@ -1,8 +1,3 @@
-/**
- * CtaSection — final dark call-to-action block.
- * Design: block 07 of the desktop layout (before the footer).
- */
-
 import Button from '../ui/Button'
 import './CtaSection.css'
 
@@ -20,7 +15,6 @@ export default function CtaSection() {
           <div>
             <p>Зарегистрируйтесь, чтобы отправлять запросы и следить за ответами поставщиков.</p>
             <div className="cta__actions">
-              {/* Authentication is not implemented yet — disabled placeholders. */}
               <Button variant="light" disabled title="Раздел в разработке">
                 Зарегистрироваться
               </Button>

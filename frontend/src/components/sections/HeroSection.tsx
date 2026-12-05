@@ -1,11 +1,3 @@
-/**
- * HeroSection — first screen.
- *
- * Contents: eyebrow, h1, lead, two CTAs, note and the "Мои бронирования"
- * preview card inside a soft green panel.
- * Design: `book & plan/01 · Зелёный/Сад/Desktop 1440.png` — block 01.
- */
-
 import { BOOKINGS_PREVIEW_NOTE } from '../../data/bookings'
 import BookingsCard from '../bookings/BookingsCard'
 import Button from '../ui/Button'
@@ -40,7 +32,6 @@ export default function HeroSection() {
           </p>
 
           <div className="hero__actions">
-            {/* Authentication is not implemented yet — disabled placeholders. */}
             <Button disabled title="Раздел в разработке">
               Зарегистрироваться
             </Button>

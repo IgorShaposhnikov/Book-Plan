@@ -1,74 +1,53 @@
-# API бронирований для администратора
+# Брони платформы для администратора
 
-Все методы доступны только аутентифицированному активному пользователю с ролью `ADMIN`.
-Префикс API: `/api/v1/`. Методы только читают данные: `POST`, `PUT`, `PATCH` и `DELETE`
-возвращают `405`.
+Методы доступны роли `ADMIN` и только читают данные: `POST`, `PUT`, `PATCH`, `DELETE` дают `405`.
 
-## Список бронирований
+## Список
 
-`GET /api/v1/admin/bookings/`
+`GET /admin/bookings/`
 
-Возвращает брони всех клиентов платформы.
+- `status`: `CONFIRMED`, `CANCELLED` или `COMPLETED`
+- `date_from`: `YYYY-MM-DD`: брони, закончившиеся после начала этого дня
+- `date_to`: `YYYY-MM-DD`: брони, начавшиеся до конца этого дня
+- `category`: `UNIVERSITY_ROOM`, `RESTAURANT_TABLE` или `HOTEL_ROOM`
+- `provider`: `id` менеджера ресурса
+- `client`: `id` клиента
+- `ordering`: `-created_at` (по умолчанию), `created_at`, `start_at`, `-start_at`
+- `page`, `page_size`: [пагинация](README.md#пагинация)
 
-Параметры запроса:
-
-| Параметр | Значение |
-| --- | --- |
-| `page` | Номер страницы от 1; по умолчанию 1 |
-| `page_size` | Размер страницы от 1 до 100; по умолчанию 20 |
-| `status` | `CONFIRMED`, `CANCELLED`, `COMPLETED` |
-| `date_from` | Дата `YYYY-MM-DD`: брони, которые заканчиваются после начала этого дня |
-| `date_to` | Дата `YYYY-MM-DD`: брони, которые начинаются до конца этого дня |
-| `category` | Вид ресурса: `UNIVERSITY_ROOM`, `RESTAURANT_TABLE`, `HOTEL_ROOM` |
-| `provider` | `id` менеджера ресурса |
-| `client` | `id` клиента |
-| `ordering` | `-created_at` (по умолчанию), `created_at`, `start_at`, `-start_at` |
-
-Вместе `date_from` и `date_to` выбирают брони, период которых хотя бы частично попадает
-в эти дни. `date_from` не может быть позже `date_to`. Даты считаются в часовом поясе
-проекта.
-
-Успешный ответ `200` содержит `count`, `page`, `page_size` и `results`. Каждый элемент
-`results` содержит:
-
-| Поле | Значение |
-| --- | --- |
-| `id` | Идентификатор брони |
-| `client` | `id`, `email` и `name` клиента; `name` содержит полное имя или логин |
-| `resource` | `id`, `name` и `kind` ресурса |
-| `period` | `start_at` и `end_at` брони |
-| `status` | Статус брони в том виде, в котором он хранится в базе данных |
-| `created_at` | Время создания брони |
-
-## Карточка бронирования
-
-`GET /api/v1/admin/bookings/{id}/`
-
-Положительный целочисленный `id` обязателен. Успешный ответ `200` содержит:
-
-| Поле | Значение |
-| --- | --- |
-| `id` | Идентификатор брони |
-| `client` | `id`, `email` и `name` клиента |
-| `resource` | `id`, `name`, `kind`, `capacity` и `is_active` ресурса |
-| `provider` | `id`, `email` и `name` менеджера ресурса; `null`, если менеджер не назначен |
-| `period` | `start_at` и `end_at` брони |
-| `guests` | Число гостей |
-| `status` | Статус брони в том виде, в котором он хранится в базе данных |
-| `created_at`, `updated_at` | Время создания и последнего изменения брони |
-
-## Ошибки
-
-Ошибки имеют единый формат:
+Пара `date_from` и `date_to` выбирает брони, которые хотя бы частично пришлись на эти дни.
+Даты берутся в часовом поясе проекта, `date_from` не может быть позже `date_to`.
 
 ```json
-{"code": "VALIDATION_ERROR", "message": "Invalid request data.", "details": {}}
+{
+  "count": 1,
+  "page": 1,
+  "page_size": 20,
+  "results": [
+    {
+      "id": 12,
+      "client": {"id": 8, "email": "client@example.com", "name": "Анна Петрова"},
+      "resource": {"id": 1, "name": "Аудитория 101", "kind": "UNIVERSITY_ROOM"},
+      "period": {
+        "start_at": "2026-12-01T10:00:00+03:00",
+        "end_at": "2026-12-01T12:00:00+03:00"
+      },
+      "status": "CONFIRMED",
+      "created_at": "2026-11-20T09:15:00+03:00"
+    }
+  ]
+}
 ```
 
-| HTTP | Код | Когда возникает |
-| --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | Неверный параметр запроса или `id` |
-| `403` | `UNAUTHORIZED` | Нет аутентификации |
-| `403` | `ACCESS_DENIED` | Нет роли администратора или учётная запись неактивна |
-| `404` | `NOT_FOUND` | Бронь с указанным `id` не найдена |
-| `405` | `METHOD_NOT_ALLOWED` | Метод запроса не поддерживается |
+`status` приходит в том виде, в каком хранится в базе.
+
+## Карточка
+
+`GET /admin/bookings/{id}/`
+
+Дополняет элемент списка:
+
+- `resource`: `capacity` и `is_active`
+- `provider`: `id`, `email`, `name` менеджера или `null`
+- `guests`: число гостей
+- `updated_at`: время последнего изменения

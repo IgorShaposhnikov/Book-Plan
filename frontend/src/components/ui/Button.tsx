@@ -1,21 +1,11 @@
-/**
- * Button — shared call-to-action element.
- *
- * Renders an <a> when `href` is provided, otherwise a <button>.
- * Variants: primary | ghost | light. Sizes: md (default) | sm.
- */
-
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import './Button.css'
 
-/** Visual style of the button. */
 export type ButtonVariant = 'primary' | 'ghost' | 'light'
 
-/** Height/padding preset. */
 export type ButtonSize = 'md' | 'sm'
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> {
-  /** When set, the component renders an anchor instead of a button. */
   href?: string
   variant?: ButtonVariant
   size?: ButtonSize

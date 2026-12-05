@@ -132,7 +132,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # the image is published only when it is going to be deployed, PRs just build it
     env:
       PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
     steps:
@@ -219,8 +218,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # /opt/book-plan/.env with production secrets lives only on the server;
-      # it keeps the last good IMAGE_TAG, which is updated only after the smoke test passes
       - name: Deploy
         env:
           DEPLOY_DIR: /opt/book-plan

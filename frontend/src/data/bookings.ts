@@ -1,11 +1,3 @@
-/**
- * Demo bookings for the "Мои бронирования" card (hero preview + full section).
- *
- * This is static demo content — not a real user's bookings.
- * Later it will be replaced by data from the backend/database; the UI only
- * depends on the `Booking` type from `src/types`.
- */
-
 import type { Booking } from '../types'
 
 export const BOOKINGS: Booking[] = [
@@ -32,5 +24,4 @@ export const BOOKINGS: Booking[] = [
   },
 ]
 
-/** Small caption under the hero preview card. */
 export const BOOKINGS_PREVIEW_NOTE = 'Ресурс, дата и статус — в карточке бронирования'

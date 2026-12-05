@@ -1,7 +1,3 @@
-/**
- * SectionHeader styles: two-column heading row (title / supporting text).
- */
-
 .section__head {
   display: grid;
   grid-template-columns: 1fr 1fr;

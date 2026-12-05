@@ -17,22 +17,6 @@ UNAUTHORIZED_RESPONSE = {
 
 
 @pytest.fixture
-def admin_user() -> User:
-    """Функция, создающая администратора для проверки управления статусом"""
-
-    return User.objects.create_user(username="admin", password="test-pass", role=Role.ADMIN)
-
-
-@pytest.fixture
-def admin_client(admin_user: User) -> APIClient:
-    """Функция, создающая клиент с правами администратора"""
-
-    client = APIClient()
-    client.force_authenticate(user=admin_user)
-    return client
-
-
-@pytest.fixture
 def target_user() -> User:
     """Функция, создающая пользователя для изменения статуса"""
 
@@ -236,7 +220,7 @@ def test_status_change_returns_404_for_missing_user(
 
 
 @pytest.mark.parametrize("route_name", ["admin-user-block", "admin-user-unblock"])
-@pytest.mark.parametrize("invalid_id", ["abc", "0", "-1"])
+@pytest.mark.parametrize("invalid_id", ["abc", "0", "-1", "9223372036854775808"])
 def test_status_change_rejects_invalid_id(
     admin_client: APIClient, route_name: str, invalid_id: str
 ) -> None:

@@ -1,7 +1,3 @@
-/**
- * "Поставщикам" section — three numbered rows for providers.
- */
-
 import type { ProviderStep } from '../types'
 
 export const PROVIDER_STEPS: ProviderStep[] = [

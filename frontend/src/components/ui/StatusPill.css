@@ -1,8 +1,3 @@
-/**
- * Status pill colors.
- * Tones: --ok (подтверждено), --wait (ожидает ответа), --sent (запрос отправлен).
- */
-
 .pill {
   flex: none;
   padding: 5px 9px;

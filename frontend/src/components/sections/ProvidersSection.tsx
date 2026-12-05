@@ -1,8 +1,3 @@
-/**
- * ProvidersSection — "Поставщикам" numbered rows.
- * Desktop layout is a 3-column row: number | title | description.
- */
-
 import { PROVIDER_STEPS } from '../../data/providers'
 import SectionHeader from '../ui/SectionHeader'
 import './ProvidersSection.css'
