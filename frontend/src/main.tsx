@@ -1,9 +1,3 @@
-/**
- * Entry point.
- * Global styles are loaded here, in order: design tokens → base layer.
- * Component styles are imported by their own components.
- */
-
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/tokens.css'

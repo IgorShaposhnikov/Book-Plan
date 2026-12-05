@@ -1,8 +1,3 @@
-/**
- * Logo styles.
- * `--sm` is used in the footer, the default size in the header.
- */
-
 .logo {
   display: inline-flex;
   align-items: center;

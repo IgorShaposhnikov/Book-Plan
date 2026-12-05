@@ -1,24 +1,12 @@
-/**
- * BookingsCard — "Мои бронирования" preview card.
- *
- * Used twice:
- *  - default variant → hero preview (`HeroSection`)
- *  - `variant="wide"` → full section (`BookingsSection`)
- *
- * Data comes from `src/data/bookings.js` (demo content for now).
- */
-
 import { BOOKINGS } from '../../data/bookings'
 import type { Booking } from '../../types'
 import StatusPill from '../ui/StatusPill'
 import './BookingsCard.css'
 
-/** `default` = hero preview card, `wide` = full "Мои бронирования" section. */
 export type BookingsCardVariant = 'default' | 'wide'
 
 export interface BookingsCardProps {
   variant?: BookingsCardVariant
-  /** Bookings to render; defaults to the demo data from `src/data/bookings`. */
   items?: Booking[]
 }
 

@@ -116,10 +116,13 @@ def test_overlap_rejected_but_adjacent_time_allowed(api, resource, times):
     [
         ("get", "/api/v1/bookings/abc/"),
         ("post", "/api/v1/bookings/abc/cancel/"),
+        ("get", "/api/v1/bookings/9223372036854775808/"),
+        ("post", "/api/v1/bookings/9223372036854775808/cancel/"),
+        ("get", "/api/v1/bookings/0/"),
     ],
 )
 def test_invalid_booking_id_returns_not_found(api, method, path):
-    """Функция, проверяющая ответ 404 для нечислового идентификатора брони"""
+    """Функция, проверяющая ответ 404 для некорректного идентификатора брони"""
 
     response = getattr(api, method)(path)
     assert response.status_code == 404

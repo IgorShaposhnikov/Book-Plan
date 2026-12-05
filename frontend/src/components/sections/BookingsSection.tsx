@@ -1,8 +1,3 @@
-/**
- * BookingsSection — full "Ваши бронирования" section.
- * Reuses `BookingsCard` in its wide variant; no section-specific styles.
- */
-
 import BookingsCard from '../bookings/BookingsCard'
 import SectionHeader from '../ui/SectionHeader'
 

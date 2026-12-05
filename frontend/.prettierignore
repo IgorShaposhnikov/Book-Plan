@@ -1,0 +1,7 @@
+# Build output
+dist
+coverage
+
+# Dependencies
+node_modules
+package-lock.json

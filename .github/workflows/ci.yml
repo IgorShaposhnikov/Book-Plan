@@ -128,11 +128,10 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [lint, test]
+    needs: [lint, test, frontend]
     permissions:
       contents: read
       packages: write
-    # the image is published only when it is going to be deployed, PRs just build it
     env:
       PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
     steps:
@@ -199,8 +198,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # /opt/book-plan/.env with production secrets lives only on the server;
-      # the deployed IMAGE_TAG is saved there so manual docker compose calls use it too
       - name: Deploy
         env:
           DEPLOY_DIR: /opt/book-plan

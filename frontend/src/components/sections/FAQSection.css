@@ -1,18 +1,9 @@
-/**
- * FAQ section styles — accordion cards.
- * Left column: eyebrow + heading + supporting text.
- * Right column: accordion cards.
- * Matches the landing page design tokens and responsive breakpoints.
- */
-
 .faq__header {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 48px;
   align-items: start;
 }
-
-/* Left column: heading block */
 
 .faq__head {
   display: flex;
@@ -44,8 +35,6 @@
   color: var(--muted);
   max-width: 42ch;
 }
-
-/* Right column: accordion cards */
 
 .faqs {
   display: flex;
@@ -106,8 +95,6 @@
   color: var(--muted);
 }
 
-/* ---- Tablet ---- */
-
 @media (max-width: 1024px) {
   .faq__header {
     grid-template-columns: 1fr;
@@ -127,8 +114,6 @@
     font-size: 12.5px;
   }
 }
-
-/* ---- Mobile ---- */
 
 @media (max-width: 640px) {
   .faq__header {

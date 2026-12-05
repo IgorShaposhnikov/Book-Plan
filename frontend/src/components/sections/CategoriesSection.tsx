@@ -1,9 +1,3 @@
-/**
- * CategoriesSection — one catalog, three resource types.
- * Featured card (university) + two secondary cards (services, venues).
- * Design: block 02 of the desktop layout.
- */
-
 import { CATEGORIES, FEATURED_CATEGORY } from '../../data/categories'
 import Lines from '../ui/Lines'
 import SectionHeader from '../ui/SectionHeader'

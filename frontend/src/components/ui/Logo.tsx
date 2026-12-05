@@ -1,12 +1,6 @@
-/**
- * Logo — brand mark + wordmark.
- * The SVG mark is the asset from `data_icon/01 · Зелёный/Сад/09/Знак/календарь.svg`.
- */
-
 import logoMark from '../../assets/logo-mark.svg'
 import './Logo.css'
 
-/** Logo size: `md` in the header, `sm` in the footer. */
 export type LogoSize = 'md' | 'sm'
 
 export interface LogoProps {
