@@ -128,7 +128,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [lint, test]
+    needs: [lint, test, frontend]
     permissions:
       contents: read
       packages: write
@@ -168,8 +168,28 @@ jobs:
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Generate frontend image tags and labels
+        id: meta-frontend
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/book-plan-frontend
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./frontend
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
 
   deploy:
     runs-on: [self-hosted, book-plan-prod]
@@ -208,7 +228,7 @@ jobs:
           export IMAGE_TAG="sha-${GITHUB_SHA::7}"
           install -m 644 docker-compose.prod.yml "$DEPLOY_DIR/docker-compose.yml"
           cd "$DEPLOY_DIR"
-          docker compose pull backend
+          docker compose pull backend frontend
           docker compose up -d --wait db
           docker compose run --rm -T backend python manage.py migrate --noinput
           docker compose up -d --wait --remove-orphans
@@ -218,10 +238,12 @@ jobs:
         run: |
           port="$(docker compose port backend 8000)"
           port="${port##*:}"
-          url="http://localhost:$port/admin/login/"
-          for _ in $(seq 10); do curl -fsS -o /dev/null "$url" && exit 0; sleep 3; done
-          echo "::error::$url is not responding"
-          exit 1
+          fe_port="$(docker compose port frontend 80)"
+          for url in "http://localhost:$port/admin/login/" "http://localhost:${fe_port##*:}/"; do
+            for _ in $(seq 10); do curl -fsS -o /dev/null "$url" && continue 2; sleep 3; done
+            echo "::error::$url is not responding"
+            exit 1
+          done
 
       - name: Save deployed image tag
         working-directory: /opt/book-plan
@@ -239,13 +261,15 @@ jobs:
             echo "::error::no previous IMAGE_TAG in .env, nothing to roll back to"
             exit 1
           fi
-          docker compose up -d --wait backend
+          docker compose up -d --wait backend frontend
           echo "::warning::rolled back to $(grep '^IMAGE_TAG=' .env)"
 
       # keep the two newest images so a rollback does not need a pull
       - name: Remove old images
         if: always()
         run: |
-          docker image ls "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/book-plan-backend" --format '{{.ID}}' \
-            | awk '!seen[$0]++' | tail -n +3 | xargs -r docker image rm -f || true
+          for app in backend frontend; do
+            docker image ls "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/book-plan-$app" --format '{{.ID}}' \
+              | awk '!seen[$0]++' | tail -n +3 | xargs -r docker image rm -f || true
+          done
           docker image prune -f
