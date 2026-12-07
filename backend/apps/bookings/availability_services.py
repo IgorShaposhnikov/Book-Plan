@@ -88,9 +88,7 @@ def availability_block_create(
     if start_at < timezone.now():
         raise ValidationError({"start_at": ["Start time must not be in the past."]})
 
-    block = BlockedInterval(
-        resource=resource, start_at=start_at, end_at=end_at, reason=reason
-    )
+    block = BlockedInterval(resource=resource, start_at=start_at, end_at=end_at, reason=reason)
     block.full_clean()
     block.save()
     return block

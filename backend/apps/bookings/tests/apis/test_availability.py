@@ -101,9 +101,10 @@ def test_invalid_schedule_preserves_previous_rules(
     """Ошибочное расписание не удаляет прежние правила."""
 
     url = _schedule_url(resource)
-    assert manager_client.put(
-        url, {"rules": [_rule(1, "08:00", "17:00")]}, format="json"
-    ).status_code == 200
+    assert (
+        manager_client.put(url, {"rules": [_rule(1, "08:00", "17:00")]}, format="json").status_code
+        == 200
+    )
 
     response = manager_client.put(url, {"rules": rules}, format="json")
 
@@ -197,17 +198,16 @@ def test_schedule_replace_rolls_back_on_write_error(
     from django.db import IntegrityError
 
     url = _schedule_url(resource)
-    assert manager_client.put(
-        url, {"rules": [_rule(0, "09:00", "18:00")]}, format="json"
-    ).status_code == 200
+    assert (
+        manager_client.put(url, {"rules": [_rule(0, "09:00", "18:00")]}, format="json").status_code
+        == 200
+    )
 
     def fail(*args, **kwargs):
         raise IntegrityError("Simulated write failure")
 
     monkeypatch.setattr(AvailabilityRule.objects, "bulk_create", fail)
-    response = manager_client.put(
-        url, {"rules": [_rule(1, "09:00", "18:00")]}, format="json"
-    )
+    response = manager_client.put(url, {"rules": [_rule(1, "09:00", "18:00")]}, format="json")
 
     assert response.status_code == 500
     assert list(resource.availability_rules.values_list("weekday", flat=True)) == [0]
