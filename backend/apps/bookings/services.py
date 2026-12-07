@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import Role, User
+from apps.bookings.availability_services import availability_validate_booking
 from apps.bookings.exceptions import (
     BookingConflict,
     BookingValidationError,
@@ -80,6 +81,10 @@ def booking_create(
                     "Guests exceed resource capacity.",
                     code="CAPACITY_EXCEEDED",
                 )
+
+            availability_validate_booking(
+                resource=locked_resource, start_at=start_at, end_at=end_at
+            )
 
             overlap_exists = (
                 Booking.objects.filter(
