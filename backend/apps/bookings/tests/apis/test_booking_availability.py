@@ -85,9 +85,7 @@ def test_booking_respects_working_hours(
 
     _rule(resource, day, 9, 18)
 
-    response = _book(
-        client_api, resource, day + timedelta(hours=start), day + timedelta(hours=end)
-    )
+    response = _book(client_api, resource, day + timedelta(hours=start), day + timedelta(hours=end))
 
     assert response.status_code == expected, response.data
     if expected == 400:
@@ -151,9 +149,7 @@ def test_booking_respects_blocked_intervals(
         resource=resource, start_at=day + timedelta(hours=10), end_at=day + timedelta(hours=12)
     )
 
-    response = _book(
-        client_api, resource, day + timedelta(hours=start), day + timedelta(hours=end)
-    )
+    response = _book(client_api, resource, day + timedelta(hours=start), day + timedelta(hours=end))
 
     assert response.status_code == expected, response.data
     if expected == 400:
