@@ -12,7 +12,14 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import Role, User
 
-from .models import Booking, BookingStatus, Resource, ResourceActivationLog
+from .models import (
+    AvailabilityRule,
+    BlockedInterval,
+    Booking,
+    BookingStatus,
+    Resource,
+    ResourceActivationLog,
+)
 from .services import resource_activate, resource_deactivate
 
 
@@ -180,5 +187,60 @@ class ResourceActivationLogAdmin(admin.ModelAdmin):
         self, request: HttpRequest, obj: ResourceActivationLog | None = None
     ) -> bool:
         """Метод, запрещающий удаление записей журнала"""
+
+        return False
+
+
+@admin.register(AvailabilityRule)
+class AvailabilityRuleAdmin(admin.ModelAdmin):
+    """Показывает еженедельные правила доступности ресурсов."""
+
+    list_display = ("resource", "weekday", "start_time", "end_time")
+    list_filter = ("weekday",)
+    search_fields = ("resource__name",)
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Создание правил будет выполняться через сервис управления расписанием."""
+
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: AvailabilityRule | None = None
+    ) -> bool:
+        """Разрешает просмотр правил без изменения через админку."""
+
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: AvailabilityRule | None = None
+    ) -> bool:
+        """Запрещает удаление правил в обход сервиса расписания."""
+
+        return False
+
+
+@admin.register(BlockedInterval)
+class BlockedIntervalAdmin(admin.ModelAdmin):
+    """Показывает разовые блокировки ресурсов."""
+
+    list_display = ("resource", "start_at", "end_at", "reason")
+    search_fields = ("resource__name", "reason")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Создание блокировок будет выполняться через сервис доступности."""
+
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: BlockedInterval | None = None
+    ) -> bool:
+        """Разрешает просмотр блокировок без изменения через админку."""
+
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: BlockedInterval | None = None
+    ) -> bool:
+        """Запрещает удаление блокировок в обход сервиса доступности."""
 
         return False
