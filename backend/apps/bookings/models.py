@@ -310,3 +310,80 @@ class ResourceActivationLog(BaseModel):
                 name="resource_activation_action_valid",
             ),
         ]
+
+
+class Weekday(models.IntegerChoices):
+    """Дни недели в порядке datetime.weekday(): от понедельника до воскресенья."""
+
+    MONDAY = 0, "Понедельник"
+    TUESDAY = 1, "Вторник"
+    WEDNESDAY = 2, "Среда"
+    THURSDAY = 3, "Четверг"
+    FRIDAY = 4, "Пятница"
+    SATURDAY = 5, "Суббота"
+    SUNDAY = 6, "Воскресенье"
+
+
+class AvailabilityRule(BaseModel):
+    """Повторяющийся еженедельный интервал доступности ресурса.
+
+    Время задаётся в часовом поясе проекта. Интервал находится в пределах одного дня.
+    """
+
+    resource = models.ForeignKey(
+        Resource, on_delete=models.CASCADE, related_name="availability_rules"
+    )
+    weekday = models.PositiveSmallIntegerField(choices=Weekday.choices)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    class Meta:
+        """Ограничения и порядок интервалов еженедельного расписания."""
+
+        ordering = ("weekday", "start_time", "end_time", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(weekday__in=Weekday.values), name="availability_weekday_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(end_time__gt=F("start_time")), name="availability_end_after_start"
+            ),
+            models.UniqueConstraint(
+                fields=("resource", "weekday", "start_time", "end_time"),
+                name="availability_rule_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает ресурс, день недели и рабочий интервал."""
+
+        return f"{self.resource}: {self.get_weekday_display()} {self.start_time}–{self.end_time}"
+
+
+class BlockedInterval(BaseModel):
+    """Разовый интервал недоступности ресурса независимо от еженедельного расписания."""
+
+    resource = models.ForeignKey(
+        Resource, on_delete=models.CASCADE, related_name="blocked_intervals"
+    )
+    start_at = models.DateTimeField()
+    end_at = models.DateTimeField()
+    reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        """Ограничения и порядок разовых блокировок."""
+
+        ordering = ("start_at", "end_at", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_at__gt=F("start_at")), name="blocked_interval_end_after_start"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("resource", "start_at"), name="blocked_resource_start_idx"),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает ресурс и границы заблокированного периода."""
+
+        return f"{self.resource}: {self.start_at:%Y-%m-%d %H:%M}–{self.end_at:%Y-%m-%d %H:%M}"
