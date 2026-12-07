@@ -78,9 +78,7 @@ def test_duplicate_availability_rule_is_rejected(resource: Resource) -> None:
 
 
 @pytest.mark.parametrize("duration", [timedelta(0), timedelta(hours=-1)])
-def test_invalid_blocked_interval_is_rejected(
-    resource: Resource, duration: timedelta
-) -> None:
+def test_invalid_blocked_interval_is_rejected(resource: Resource, duration: timedelta) -> None:
     """База данных запрещает блокировки с неположительной длительностью."""
 
     start_at = timezone.now()

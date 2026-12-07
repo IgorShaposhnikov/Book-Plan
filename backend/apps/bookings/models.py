@@ -363,7 +363,9 @@ class AvailabilityRule(BaseModel):
 class BlockedInterval(BaseModel):
     """Разовый интервал недоступности ресурса независимо от еженедельного расписания."""
 
-    resource = models.ForeignKey(Resource, on_delete=models.CASCADE, related_name="blocked_intervals")
+    resource = models.ForeignKey(
+        Resource, on_delete=models.CASCADE, related_name="blocked_intervals"
+    )
     start_at = models.DateTimeField()
     end_at = models.DateTimeField()
     reason = models.TextField(blank=True, default="")
