@@ -21,6 +21,7 @@ from apps.bookings.apis import (
     ReferenceListApi,
     ReferenceUpdateApi,
 )
+from apps.bookings.availability_apis import BlockCreateApi, BlockDeleteApi, ScheduleApi
 from apps.bookings.views import BookingViewSet
 from apps.common.apis import api_methods
 
@@ -85,6 +86,21 @@ urlpatterns = [
             }
         ),
         name="admin-category-detail",
+    ),
+    path(
+        "manager/resources/<str:resource_id>/schedule/",
+        ScheduleApi.as_view(),
+        name="manager-resource-schedule",
+    ),
+    path(
+        "manager/resources/<str:resource_id>/blocks/",
+        BlockCreateApi.as_view(),
+        name="manager-resource-block-create",
+    ),
+    path(
+        "manager/resources/<str:resource_id>/blocks/<str:block_id>/",
+        BlockDeleteApi.as_view(),
+        name="manager-resource-block-delete",
     ),
     *router.urls,
     path("listings/", CatalogListingListApi.as_view(), name="catalog-listing-list"),
