@@ -21,6 +21,14 @@ from apps.bookings.apis import (
     ReferenceListApi,
     ReferenceUpdateApi,
 )
+from apps.bookings.manager_apis import (
+    ProviderBookingDetailApi,
+    ProviderBookingListApi,
+    ProviderListingCreateApi,
+    ProviderListingDeleteApi,
+    ProviderListingDetailApi,
+    ProviderListingUpdateApi,
+)
 from apps.bookings.views import BookingViewSet
 from apps.common.apis import api_methods
 
@@ -88,5 +96,27 @@ urlpatterns = [
     ),
     *router.urls,
     path("listings/", CatalogListingListApi.as_view(), name="catalog-listing-list"),
-    path("provider/listings/", ProviderListingListApi.as_view(), name="provider-listing-list"),
+    path(
+        "provider/listings/",
+        api_methods(methods={"GET": ProviderListingListApi, "POST": ProviderListingCreateApi}),
+        name="provider-listing-list",
+    ),
+    path(
+        "provider/listings/<str:resource_id>/",
+        api_methods(
+            methods={
+                "GET": ProviderListingDetailApi,
+                "PUT": ProviderListingUpdateApi,
+                "PATCH": ProviderListingUpdateApi,
+                "DELETE": ProviderListingDeleteApi,
+            }
+        ),
+        name="provider-listing-detail",
+    ),
+    path("provider/bookings/", ProviderBookingListApi.as_view(), name="provider-booking-list"),
+    path(
+        "provider/bookings/<str:booking_id>/",
+        ProviderBookingDetailApi.as_view(),
+        name="provider-booking-detail",
+    ),
 ]

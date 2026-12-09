@@ -165,10 +165,10 @@ def test_listing_endpoints_require_authentication(url: str) -> None:
 
 @pytest.mark.parametrize(
     ("role", "is_active"),
-    [(Role.CLIENT, True), (Role.ADMIN, True), (Role.MANAGER, False)],
+    [(Role.CLIENT, True), (Role.ADMIN, False), (Role.MANAGER, False)],
 )
 def test_provider_listing_requires_active_manager(role: Role, is_active: bool) -> None:
-    """Функция, проверяющая доступ к списку только для активного поставщика"""
+    """Функция, проверяющая запрет списка для клиента и заблокированных пользователей"""
 
     client = APIClient()
     user = User.objects.create_user(username="user", role=role, is_active=is_active)
