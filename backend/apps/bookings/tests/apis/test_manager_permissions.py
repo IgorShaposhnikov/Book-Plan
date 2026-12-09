@@ -1,11 +1,19 @@
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
-from apps.bookings.models import Booking, BookingStatus, Resource, ResourceKind
+from apps.accounts.services import user_role_change
+from apps.bookings.models import (
+    Booking,
+    BookingStatus,
+    Resource,
+    ResourceActivationAction,
+    ResourceActivationLog,
+    ResourceKind,
+)
 
 pytestmark = pytest.mark.django_db
 LISTINGS_URL = "/api/v1/provider/listings/"
@@ -426,4 +434,114 @@ def test_manager_deactivation_blocks_new_bookings_and_preserves_existing(
     assert new_booking.json()["code"] == "RESOURCE_UNAVAILABLE"
     incoming_booking.refresh_from_db()
     assert incoming_booking.status == BookingStatus.CONFIRMED
+    assert Booking.objects.count() == 1
+
+
+@pytest.mark.parametrize("method", ["put", "patch"])
+@pytest.mark.parametrize("as_admin", [False, True])
+@pytest.mark.parametrize("is_active", [False, True])
+def test_resource_update_records_activation_audit_once(
+    method: str,
+    as_admin: bool,
+    is_active: bool,
+    manager_client: APIClient,
+    admin_client: APIClient,
+    resource: Resource,
+    resource_manager: User,
+    admin_user: User,
+) -> None:
+    """Функция, проверяющая аудит смены активности и отсутствие дублей при повторе запроса"""
+
+    Resource.objects.filter(pk=resource.pk).update(is_active=not is_active)
+    client = admin_client if as_admin else manager_client
+    actor = admin_user if as_admin else resource_manager
+    payload = {
+        "title": resource.name,
+        "category": resource.kind,
+        "capacity": resource.capacity,
+        "is_active": is_active,
+    }
+    url = f"{LISTINGS_URL}{resource.pk}/"
+
+    response = getattr(client, method)(url, payload, format="json")
+
+    assert response.status_code == 200
+    resource.refresh_from_db()
+    assert resource.is_active is is_active
+    log = ResourceActivationLog.objects.get()
+    assert log.resource_id == resource.pk
+    assert log.actor_id == actor.pk
+    assert log.action == (
+        ResourceActivationAction.ACTIVATED if is_active else ResourceActivationAction.DEACTIVATED
+    )
+
+    repeated = getattr(client, method)(url, payload, format="json")
+
+    assert repeated.status_code == 200
+    assert ResourceActivationLog.objects.count() == 1
+
+
+@pytest.mark.parametrize("method", ["put", "patch"])
+def test_metadata_update_does_not_record_activation_audit(
+    method: str, manager_client: APIClient, resource: Resource
+) -> None:
+    """Функция, проверяющая отсутствие события активности при изменении только свойств ресурса"""
+
+    response = getattr(manager_client, method)(
+        f"{LISTINGS_URL}{resource.pk}/",
+        {"title": "Новое название", "category": resource.kind, "capacity": 8},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert not ResourceActivationLog.objects.exists()
+
+
+@pytest.mark.parametrize("method", ["put", "patch"])
+@pytest.mark.parametrize("role", [Role.CLIENT, Role.ADMIN])
+def test_admin_updates_resource_of_former_manager(
+    method: str,
+    role: str,
+    admin_client: APIClient,
+    admin_user: User,
+    resource_manager: User,
+    incoming_booking: Booking,
+) -> None:
+    """Функция, проверяющая правку ресурса бывшего менеджера с сохранением броней и скрытия"""
+
+    resource = incoming_booking.resource
+    original_booking = Booking.objects.filter(pk=incoming_booking.pk).values().get()
+    user_role_change(actor=admin_user, user_id=resource_manager.pk, role=role)
+
+    response = getattr(admin_client, method)(
+        f"{LISTINGS_URL}{resource.pk}/",
+        {"title": "Новое название", "category": resource.kind, "capacity": 8, "is_active": True},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    resource.refresh_from_db()
+    assert resource.name == "Новое название"
+    assert resource.manager_id == resource_manager.pk
+    assert resource.manager.role == role
+    assert resource.is_active is True
+    assert not ResourceActivationLog.objects.exists()
+    client = APIClient()
+    client.force_authenticate(user=incoming_booking.user)
+    catalog = client.get("/api/v1/listings/")
+    assert catalog.status_code == 200
+    assert catalog.json()["count"] == 0
+    unavailable = client.post(
+        "/api/v1/bookings/",
+        {
+            "resource": resource.pk,
+            "start_at": incoming_booking.end_at.isoformat(),
+            "end_at": (incoming_booking.end_at + timedelta(hours=1)).isoformat(),
+            "guests": 1,
+        },
+        format="json",
+    )
+    assert unavailable.status_code == 400
+    assert unavailable.json()["code"] == "RESOURCE_UNAVAILABLE"
+    assert Booking.objects.filter(pk=incoming_booking.pk).values().get() == original_booking
     assert Booking.objects.count() == 1

@@ -6,6 +6,7 @@ from apps.accounts.models import Role, User
 from apps.bookings.exceptions import ResourceInUse
 from apps.bookings.models import Resource
 from apps.bookings.permissions import resource_can_manage
+from apps.bookings.services import _resource_activation_log_create
 
 
 def _managed_resource_get(*, actor: User, resource_id: int) -> Resource:
@@ -50,14 +51,20 @@ def resource_create(*, actor: User, manager_id: int | None = None, **fields: obj
 
 @transaction.atomic
 def resource_update(*, actor: User, resource_id: int, **fields: object) -> Resource:
-    """Функция, изменяющая разрешённые свойства ресурса с повторной проверкой его владельца"""
+    """Функция, изменяющая разрешённые свойства ресурса с проверкой прав и аудитом активности
+
+    Владелец не меняется: администратор может исправить ресурс и после смены роли владельца
+    """
 
     resource = _managed_resource_get(actor=actor, resource_id=resource_id)
+    was_active = resource.is_active
     for field in ("name", "kind", "capacity", "is_active", "status"):
         if field in fields:
             setattr(resource, field, fields[field])
-    resource.full_clean(exclude=["manager"] if resource.manager_id is None else None)
+    resource.full_clean(exclude=["manager"])
     resource.save()
+    if resource.is_active != was_active:
+        _resource_activation_log_create(actor=actor, resource=resource)
     return resource
 
 

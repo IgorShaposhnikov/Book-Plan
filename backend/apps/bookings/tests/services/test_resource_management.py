@@ -1,12 +1,12 @@
 from collections.abc import Callable
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
-from apps.bookings.models import Resource
+from apps.bookings.models import Resource, ResourceActivationLog
 from apps.bookings.resource_services import resource_create, resource_delete, resource_update
 
 pytestmark = pytest.mark.django_db
@@ -95,3 +95,31 @@ def test_resource_create_denies_client(client_user: User) -> None:
         resource_create(actor=client_user, name="Ресурс", kind="HOTEL_ROOM", capacity=2)
 
     assert not Resource.objects.exists()
+
+
+@pytest.mark.parametrize("as_admin", [False, True])
+@pytest.mark.parametrize("is_active", [False, True])
+def test_resource_update_rolls_back_on_activation_log_failure(
+    as_admin: bool,
+    is_active: bool,
+    resource: Resource,
+    resource_manager: User,
+    admin_user: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Функция, проверяющая откат всех изменений ресурса при ошибке сохранения аудита"""
+
+    Resource.objects.filter(pk=resource.pk).update(is_active=not is_active)
+    original = Resource.objects.filter(pk=resource.pk).values().get()
+    actor = admin_user if as_admin else resource_manager
+    monkeypatch.setattr(
+        ResourceActivationLog, "save", Mock(side_effect=RuntimeError("Simulated log failure"))
+    )
+
+    with pytest.raises(RuntimeError, match="Simulated log failure"):
+        resource_update(
+            actor=actor, resource_id=resource.pk, name="Новое название", is_active=is_active
+        )
+
+    assert Resource.objects.filter(pk=resource.pk).values().get() == original
+    assert not ResourceActivationLog.objects.exists()

@@ -283,7 +283,7 @@ class Booking(BaseModel):
 
 
 class ResourceActivationAction(models.TextChoices):
-    """Класс, перечисляющий действия администратора над активностью ресурса"""
+    """Класс, перечисляющий изменения активности ресурса"""
 
     ACTIVATED = "ACTIVATED", "Ресурс активирован"
     DEACTIVATED = "DEACTIVATED", "Ресурс деактивирован"
