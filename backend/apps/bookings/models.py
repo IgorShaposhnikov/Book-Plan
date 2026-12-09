@@ -127,9 +127,8 @@ class Resource(BaseModel):
     references = models.ManyToManyField(Reference, blank=True, related_name="resources")
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
-        blank=True,
         related_name="managed_resources",
         limit_choices_to={"role": Role.MANAGER},
     )

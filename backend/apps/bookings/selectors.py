@@ -42,9 +42,7 @@ def resource_list(
 def _bookable_filter() -> Q:
     """Функция, описывающая условия, при которых объявление видно в каталоге и доступно для брони"""
 
-    has_active_provider = Q(manager__isnull=True) | Q(
-        manager__is_active=True, manager__role=Role.MANAGER
-    )
+    has_active_provider = Q(manager__is_active=True, manager__role=Role.MANAGER)
     return has_active_provider & Q(
         moderation_status=ModerationStatus.APPROVED,
         status=ResourceStatus.ACTIVE,

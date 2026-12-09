@@ -19,13 +19,14 @@ def moderator():
 
 
 @pytest.fixture
-def rejected_resource(moderator):
+def rejected_resource(moderator: User, resource_manager: User) -> Resource:
     """Функция, создающая несохранённое отклонённое объявление с причиной и модератором"""
 
     return Resource(
         name="Rejected room",
         kind=ResourceKind.HOTEL_ROOM,
         capacity=2,
+        manager=resource_manager,
         moderation_status=ModerationStatus.REJECTED,
         rejection_reason="The listing contains incorrect information.",
         moderated_at=timezone.now(),

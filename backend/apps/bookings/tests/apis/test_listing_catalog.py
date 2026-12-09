@@ -256,13 +256,10 @@ def test_catalog_hides_listings_of_removed_provider(
     visible_with_manager = listing_factory(
         manager=active, moderation_status=ModerationStatus.APPROVED
     )
-    visible_without_manager = listing_factory(moderation_status=ModerationStatus.APPROVED)
+    listing_factory(manager=None, moderation_status=ModerationStatus.APPROVED)
     User.objects.filter(pk=removed.pk).update(**changes)
 
     response = client.get(CATALOG_URL)
 
     assert response.status_code == 200
-    assert {row["id"] for row in response.json()["results"]} == {
-        visible_with_manager.pk,
-        visible_without_manager.pk,
-    }
+    assert {row["id"] for row in response.json()["results"]} == {visible_with_manager.pk}

@@ -5,18 +5,30 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import Role, User
 from apps.bookings.models import ModerationStatus, Resource, ResourceKind
 
 
 @pytest.fixture
-def listing_factory() -> Callable[..., Resource]:
+def resource_manager() -> User:
+    """Функция, создающая менеджера для тестовых ресурсов"""
+
+    return User.objects.create_user(username="resource_manager", role=Role.MANAGER)
+
+
+@pytest.fixture
+def listing_factory(resource_manager: User) -> Callable[..., Resource]:
     """Функция, предоставляющая создание объявлений для тестов"""
 
     def create_listing(**fields: object) -> Resource:
         """Функция, создающая объявление с указанными свойствами"""
 
-        defaults = {"name": "Meeting room", "kind": ResourceKind.UNIVERSITY_ROOM, "capacity": 4}
+        defaults = {
+            "name": "Meeting room",
+            "kind": ResourceKind.UNIVERSITY_ROOM,
+            "capacity": 4,
+            "manager": resource_manager,
+        }
         return Resource.objects.create(**(defaults | fields))
 
     return create_listing
@@ -37,13 +49,14 @@ def other_user() -> User:
 
 
 @pytest.fixture
-def resource() -> Resource:
+def resource(resource_manager: User) -> Resource:
     """Функция, создающая одобренный активный ресурс, доступный для бронирования"""
 
     return Resource.objects.create(
         kind=ResourceKind.UNIVERSITY_ROOM,
         name="Аудитория 101",
         capacity=4,
+        manager=resource_manager,
         is_active=True,
         moderation_status=ModerationStatus.APPROVED,
     )
