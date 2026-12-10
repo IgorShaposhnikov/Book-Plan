@@ -5,7 +5,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import User
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.selectors import user_get_display_name
 from apps.bookings.models import (
@@ -26,6 +26,7 @@ from apps.bookings.selectors import (
     catalog_resource_list,
     category_get,
     category_list,
+    provider_resource_list,
     reference_list,
     resource_get,
     resource_list,
@@ -304,8 +305,8 @@ class ProviderListingListApi(APIView):
         params = query.validated_data
         return Response(
             paginated_response_data(
-                queryset=resource_list(
-                    provider=None if request.user.role == Role.ADMIN else request.user.pk,
+                queryset=provider_resource_list(
+                    user=request.user,
                     category=params.get("category"),
                     search=params["search"],
                 ),

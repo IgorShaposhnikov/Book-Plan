@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from apps.accounts.models import Role
+from apps.accounts.models import Role, User
 from apps.bookings.models import (
     Booking,
     Category,
@@ -68,6 +68,21 @@ def resource_get(*, resource_id: int) -> Resource | None:
     return Resource.objects.filter(pk=resource_id).first()
 
 
+def provider_resource_list(
+    *, user: User, category: str | None = None, search: str = ""
+) -> QuerySet[Resource]:
+    """Функция, выбирающая свои ресурсы менеджера или все ресурсы администратора"""
+
+    resources = resource_list(category=category, search=search)
+    if not user.is_authenticated or not user.is_active:
+        return resources.none()
+    if user.role == Role.ADMIN:
+        return resources
+    if user.role == Role.MANAGER:
+        return resources.filter(manager=user)
+    return resources.none()
+
+
 def _day_start(*, day: date) -> datetime:
     """Функция, возвращающая начало указанного дня в часовом поясе проекта"""
 
@@ -122,6 +137,46 @@ def booking_get(*, booking_id: int) -> Booking | None:
         .filter(pk=booking_id)
         .first()
     )
+
+
+def provider_booking_list(
+    *,
+    user: User,
+    status: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    category: str | None = None,
+    provider_id: int | None = None,
+    client_id: int | None = None,
+    ordering: str = "-created_at",
+    search: str = "",
+) -> QuerySet[Booking]:
+    """Функция, выбирающая входящие брони с обязательным ограничением по текущему менеджеру"""
+
+    if not user.is_authenticated or not user.is_active:
+        return Booking.objects.none()
+    bookings = booking_list(
+        status=status,
+        date_from=date_from,
+        date_to=date_to,
+        category=category,
+        provider_id=provider_id if user.role == Role.ADMIN else None,
+        client_id=client_id,
+        ordering=ordering,
+    )
+    if user.role == Role.MANAGER:
+        bookings = bookings.filter(resource__manager=user)
+    elif user.role != Role.ADMIN:
+        return bookings.none()
+    if search:
+        bookings = bookings.filter(
+            Q(resource__name__icontains=search)
+            | Q(user__username__icontains=search)
+            | Q(user__first_name__icontains=search)
+            | Q(user__last_name__icontains=search)
+            | Q(user__email__icontains=search)
+        )
+    return bookings
 
 
 def category_list(*, search: str = "") -> QuerySet[Category]:
