@@ -1,11 +1,17 @@
+import queue
+import threading
 from datetime import datetime, time, timedelta
+from time import monotonic, sleep
 
 import pytest
+from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
+from apps.bookings.availability_services import availability_block_create
+from apps.bookings.exceptions import ResourceUnavailable
 from apps.bookings.models import (
     AvailabilityRule,
     BlockedInterval,
@@ -15,6 +21,8 @@ from apps.bookings.models import (
     Resource,
     ResourceKind,
 )
+
+from apps.bookings.services import booking_create
 
 pytestmark = pytest.mark.django_db
 
@@ -107,6 +115,11 @@ def test_booking_across_schedule_intervals(
     response = _book(client_api, resource, day + timedelta(hours=11), day + timedelta(hours=14))
 
     assert response.status_code == (201 if adjacent else 400), response.data
+    if adjacent:
+        assert Booking.objects.filter(resource=resource).count() == 1
+    else:
+        assert response.data["code"] == "RESOURCE_UNAVAILABLE"
+        assert not Booking.objects.filter(resource=resource).exists()
 
 
 def test_booking_on_unscheduled_day_is_rejected(
@@ -210,3 +223,58 @@ def test_schedule_is_interpreted_in_project_timezone(
     end = (day + timedelta(hours=10)).astimezone(datetime_timezone.utc)
 
     assert _book(client_api, resource, start, end).status_code == 201
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_block_prevents_booking(resource: Resource, day: datetime):
+    """Бронь ожидает фиксации блокировки и затем отклоняется как недоступная."""
+
+    user = User.objects.create_user(username="concurrent_client")
+    start = day + timedelta(hours=10)
+    end = day + timedelta(hours=11)
+    backend_pids = queue.Queue()
+    results = queue.Queue()
+
+    def attempt_booking():
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                backend_pids.put(cursor.fetchone()[0])
+
+            booking_create(user=user, resource=resource, start_at=start, end_at=end, guests=1)
+            results.put("created")
+        except ResourceUnavailable as exc:
+            results.put(exc.get_codes())
+        except Exception as exc:
+            results.put(exc)
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=attempt_booking)
+    try:
+        with transaction.atomic():
+            availability_block_create(
+                actor=resource.manager, resource_id=resource.pk, start_at=start, end_at=end
+            )
+            thread.start()
+            booking_pid = backend_pids.get(timeout=10)
+
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                manager_pid = cursor.fetchone()[0]
+                deadline = monotonic() + 10
+                while True:
+                    cursor.execute("SELECT pg_blocking_pids(%s)", [booking_pid])
+                    if manager_pid in cursor.fetchone()[0]:
+                        break
+                    if monotonic() >= deadline:
+                        pytest.fail("Booking did not wait for the resource lock.")
+                    sleep(0.01)
+    finally:
+        if thread.ident is not None:
+            thread.join(timeout=30)
+
+    assert not thread.is_alive()
+    assert results.get_nowait() == "RESOURCE_UNAVAILABLE"
+    assert resource.blocked_intervals.count() == 1
+    assert not Booking.objects.filter(resource=resource).exists()

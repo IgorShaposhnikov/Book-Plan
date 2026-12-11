@@ -1,3 +1,6 @@
+from datetime import datetime
+
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -65,6 +68,16 @@ class ScheduleApi(APIView):
         return Response({"rules": AvailabilityRuleSerializer(rules, many=True).data})
 
 
+class OffsetDateTimeField(serializers.DateTimeField):
+    """Требует явное смещение до преобразования даты в часовой пояс проекта."""
+
+    def enforce_timezone(self, value: datetime) -> datetime:
+        if timezone.is_naive(value):
+            raise serializers.ValidationError("Dates must include a timezone.")
+
+        return super().enforce_timezone(value)
+
+
 class BlockCreateApi(APIView):
     """Создаёт разовый интервал недоступности ресурса."""
 
@@ -73,8 +86,8 @@ class BlockCreateApi(APIView):
     class InputSerializer(serializers.Serializer):
         """Проверяет даты и причину блокировки."""
 
-        start_at = serializers.DateTimeField()
-        end_at = serializers.DateTimeField()
+        start_at = OffsetDateTimeField()
+        end_at = OffsetDateTimeField()
         reason = serializers.CharField(required=False, allow_blank=True, default="")
 
     class OutputSerializer(InputSerializer):

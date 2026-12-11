@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as datetime_timezone
 
 import pytest
 from django.urls import reverse
@@ -136,6 +136,42 @@ def test_owner_can_create_and_delete_block(manager_client: APIClient, resource: 
     assert manager_client.delete(url).status_code == 204
     assert not resource.blocked_intervals.exists()
     assert manager_client.delete(url).status_code == 404
+
+
+@pytest.mark.parametrize("field", ["start_at", "end_at"])
+def test_block_requires_explicit_timezone(
+    manager_client: APIClient, resource: Resource, field: str
+):
+    """Даты без смещения отклоняются до преобразования в часовой пояс проекта."""
+
+    payload = _block_payload()
+    payload[field] = datetime.fromisoformat(payload[field]).replace(tzinfo=None).isoformat()
+
+    response = manager_client.post(_blocks_url(resource), payload, format="json")
+
+    assert response.status_code == 400
+    assert response.data["code"] == "VALIDATION_ERROR"
+    assert field in response.data["details"]
+    assert not resource.blocked_intervals.exists()
+
+
+@pytest.mark.parametrize("offset", ["Z", "+03:00"])
+def test_block_accepts_explicit_timezone(manager_client: APIClient, resource: Resource, offset: str):
+    """UTC и явное смещение сохраняют один и тот же абсолютный период."""
+
+    start = timezone.now().replace(microsecond=0) + timedelta(days=1)
+    end = start + timedelta(hours=1)
+    tz = datetime_timezone.utc if offset == "Z" else datetime_timezone(timedelta(hours=3))
+    payload = {
+        "start_at": start.astimezone(tz).isoformat().replace("+00:00", "Z"),
+        "end_at": end.astimezone(tz).isoformat().replace("+00:00", "Z"),
+    }
+
+    response = manager_client.post(_blocks_url(resource), payload, format="json")
+
+    assert response.status_code == 201, response.data
+    block = resource.blocked_intervals.get()
+    assert (block.start_at, block.end_at) == (start, end)
 
 
 @pytest.mark.parametrize("past", [True, False])
