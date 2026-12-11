@@ -343,6 +343,22 @@ def resource_hide(*, actor: User, resource_id: int) -> Resource:
     )
 
 
+def _resource_activation_log_create(*, actor: User, resource: Resource) -> None:
+    """Функция, записывающая автора и новое состояние активности ресурса в общий журнал"""
+
+    activation_log = ResourceActivationLog(
+        resource_id=resource.pk,
+        actor=actor,
+        action=(
+            ResourceActivationAction.ACTIVATED
+            if resource.is_active
+            else ResourceActivationAction.DEACTIVATED
+        ),
+    )
+    activation_log.full_clean()
+    activation_log.save()
+
+
 def _resource_set_active(*, actor: User, resource_id: int, is_active: bool) -> Resource:
     """Функция, атомарно меняющая активность ресурса и записывающая действие в журнал
 
@@ -358,17 +374,7 @@ def _resource_set_active(*, actor: User, resource_id: int, is_active: bool) -> R
             resource.is_active = is_active
             resource.save(update_fields=["is_active", "updated_at"])
 
-            activation_log = ResourceActivationLog(
-                resource_id=resource.pk,
-                actor=actor,
-                action=(
-                    ResourceActivationAction.ACTIVATED
-                    if is_active
-                    else ResourceActivationAction.DEACTIVATED
-                ),
-            )
-            activation_log.full_clean()
-            activation_log.save()
+            _resource_activation_log_create(actor=actor, resource=resource)
 
         return resource
 

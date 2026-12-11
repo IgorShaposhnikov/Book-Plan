@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.accounts.permissions import IsAdminRole, IsManagerRole
+from apps.accounts.permissions import IsAdminRole
 from apps.accounts.selectors import user_get_display_name
 from apps.bookings.models import (
     REJECTION_REASON_MAX_LENGTH,
@@ -19,12 +19,14 @@ from apps.bookings.models import (
     ResourceKind,
     ResourceStatus,
 )
+from apps.bookings.permissions import IsResourceManager
 from apps.bookings.selectors import (
     booking_get,
     booking_list,
     catalog_resource_list,
     category_get,
     category_list,
+    provider_resource_list,
     reference_list,
     resource_get,
     resource_list,
@@ -276,9 +278,9 @@ class CatalogListingListApi(APIView):
 
 
 class ProviderListingListApi(APIView):
-    """Класс, возвращающий поставщику его объявления во всех статусах"""
+    """Класс, возвращающий менеджеру свои объявления, а администратору все"""
 
-    permission_classes = [IsManagerRole]
+    permission_classes = [IsResourceManager]
     InputSerializer = CatalogListingListApi.InputSerializer
 
     class OutputSerializer(CatalogListingListApi.OutputSerializer):
@@ -303,8 +305,8 @@ class ProviderListingListApi(APIView):
         params = query.validated_data
         return Response(
             paginated_response_data(
-                queryset=resource_list(
-                    provider=request.user.pk,
+                queryset=provider_resource_list(
+                    user=request.user,
                     category=params.get("category"),
                     search=params["search"],
                 ),

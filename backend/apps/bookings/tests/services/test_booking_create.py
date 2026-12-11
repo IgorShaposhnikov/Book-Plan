@@ -21,13 +21,14 @@ from apps.bookings.services import booking_create
 
 
 @pytest.mark.django_db(transaction=True)
-def test_concurrent_requests_create_one_booking():
+def test_concurrent_requests_create_one_booking(resource_manager: User) -> None:
     """Функция, проверяющая, что две одновременные брони одного периода дают ровно одну бронь"""
 
     resource = Resource.objects.create(
         kind=ResourceKind.UNIVERSITY_ROOM,
         name="101",
         capacity=30,
+        manager=resource_manager,
         is_active=True,
         moderation_status=ModerationStatus.APPROVED,
     )

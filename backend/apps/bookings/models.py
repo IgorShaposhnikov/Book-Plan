@@ -127,9 +127,8 @@ class Resource(BaseModel):
     references = models.ManyToManyField(Reference, blank=True, related_name="resources")
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
-        blank=True,
         related_name="managed_resources",
         limit_choices_to={"role": Role.MANAGER},
     )
@@ -284,7 +283,7 @@ class Booking(BaseModel):
 
 
 class ResourceActivationAction(models.TextChoices):
-    """Класс, перечисляющий действия администратора над активностью ресурса"""
+    """Класс, перечисляющий изменения активности ресурса"""
 
     ACTIVATED = "ACTIVATED", "Ресурс активирован"
     DEACTIVATED = "DEACTIVATED", "Ресурс деактивирован"

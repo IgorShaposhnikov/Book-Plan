@@ -39,6 +39,14 @@ class ReferenceInUse(APIException):
     default_code = "REFERENCE_IN_USE"
 
 
+class ResourceInUse(APIException):
+    """Класс, сообщающий о бронях, препятствующих удалению ресурса"""
+
+    status_code = 409
+    default_detail = "A resource with bookings cannot be deleted. Archive it instead."
+    default_code = "RESOURCE_IN_USE"
+
+
 class ModerationStatusUnchanged(APIException):
     """Класс, сообщающий о повторном решении, не меняющем статус модерации объявления"""
 

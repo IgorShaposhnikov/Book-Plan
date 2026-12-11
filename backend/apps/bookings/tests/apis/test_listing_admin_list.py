@@ -96,7 +96,7 @@ def test_admin_listing_paginates_in_stable_creation_order(
     now = timezone.now()
     first = listing_factory(created_at=now)
     second = listing_factory(created_at=now, moderation_status=ModerationStatus.HIDDEN)
-    older = listing_factory(created_at=now - timedelta(days=1))
+    older = listing_factory(manager=None, created_at=now - timedelta(days=1))
 
     page_one = admin_client.get(LISTINGS_URL, {"page_size": 2}).json()
     page_two = admin_client.get(LISTINGS_URL, {"page_size": 2, "page": 2}).json()
