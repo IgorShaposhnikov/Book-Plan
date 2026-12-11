@@ -145,7 +145,8 @@ def test_block_requires_explicit_timezone(
     """Даты без смещения отклоняются до преобразования в часовой пояс проекта."""
 
     payload = _block_payload()
-    payload[field] = datetime.fromisoformat(payload[field]).replace(tzinfo=None).isoformat()
+    local_date = timezone.localtime(datetime.fromisoformat(payload[field]))
+    payload[field] = local_date.replace(tzinfo=None).isoformat()
 
     response = manager_client.post(_blocks_url(resource), payload, format="json")
 
@@ -156,7 +157,9 @@ def test_block_requires_explicit_timezone(
 
 
 @pytest.mark.parametrize("offset", ["Z", "+03:00"])
-def test_block_accepts_explicit_timezone(manager_client: APIClient, resource: Resource, offset: str):
+def test_block_accepts_explicit_timezone(
+    manager_client: APIClient, resource: Resource, offset: str
+):
     """UTC и явное смещение сохраняют один и тот же абсолютный период."""
 
     start = timezone.now().replace(microsecond=0) + timedelta(days=1)
