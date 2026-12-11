@@ -1,4 +1,4 @@
-from datetime import timedelta, timezone as datetime_timezone
+from datetime import datetime, timedelta, timezone as datetime_timezone
 
 import pytest
 from django.urls import reverse
@@ -145,7 +145,7 @@ def test_block_requires_explicit_timezone(
     """Даты без смещения отклоняются до преобразования в часовой пояс проекта."""
 
     payload = _block_payload()
-    payload[field] = timezone.now().replace(tzinfo=None).isoformat()
+    payload[field] = datetime.fromisoformat(payload[field]).replace(tzinfo=None).isoformat()
 
     response = manager_client.post(_blocks_url(resource), payload, format="json")
 
