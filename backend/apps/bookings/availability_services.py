@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import Role, User
+from apps.bookings.exceptions import ResourceUnavailable
 from apps.bookings.models import AvailabilityRule, BlockedInterval, Resource, Weekday
 
 
@@ -106,3 +107,40 @@ def availability_block_delete(*, actor: User, resource_id: int, block_id: int) -
         raise NotFound() from exc
 
     block.delete()
+
+
+def availability_validate_booking(
+    *, resource: Resource, start_at: datetime, end_at: datetime
+) -> None:
+    """Проверяет весь период брони по расписанию и разовым блокировкам.
+
+    Вызывается после блокировки строки ресурса в booking_create.
+    Пустое расписание не ограничивает доступность. Интервалы полуоткрытые.
+    """
+
+    if resource.blocked_intervals.filter(start_at__lt=end_at, end_at__gt=start_at).exists():
+        raise ResourceUnavailable("The requested period overlaps a blocked interval.")
+
+    rules = list(resource.availability_rules.all())
+    if not rules:
+        return
+
+    project_timezone = timezone.get_default_timezone()
+    start = timezone.localtime(start_at, project_timezone)
+    end = timezone.localtime(end_at, project_timezone)
+    cursor = start
+
+    # Продвигаемся только по непрерывно покрывающим бронь рабочим интервалам.
+    for rule in rules:
+        if rule.weekday != start.weekday():
+            continue
+
+        rule_start = datetime.combine(start.date(), rule.start_time, tzinfo=project_timezone)
+        rule_end = datetime.combine(start.date(), rule.end_time, tzinfo=project_timezone)
+
+        if rule_start <= cursor < rule_end:
+            cursor = rule_end
+            if cursor >= end:
+                return
+
+    raise ResourceUnavailable("The requested period is outside the resource schedule.")
