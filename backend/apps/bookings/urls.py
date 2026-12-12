@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from apps.bookings import availability_apis
 from apps.bookings.activation_apis import AdminListingActivateApi, AdminListingDeactivateApi
 from apps.bookings.apis import (
     BookingDetailApi,
@@ -21,7 +22,6 @@ from apps.bookings.apis import (
     ReferenceListApi,
     ReferenceUpdateApi,
 )
-from apps.bookings.availability_apis import BlockCreateApi, BlockDeleteApi, ScheduleApi
 from apps.bookings.manager_apis import (
     ProviderBookingDetailApi,
     ProviderBookingListApi,
@@ -97,17 +97,17 @@ urlpatterns = [
     ),
     path(
         "manager/resources/<str:resource_id>/schedule/",
-        ScheduleApi.as_view(),
+        availability_apis.ScheduleApi.as_view(),
         name="manager-resource-schedule",
     ),
     path(
         "manager/resources/<str:resource_id>/blocks/",
-        BlockCreateApi.as_view(),
+        availability_apis.BlockCreateApi.as_view(),
         name="manager-resource-block-create",
     ),
     path(
         "manager/resources/<str:resource_id>/blocks/<str:block_id>/",
-        BlockDeleteApi.as_view(),
+        availability_apis.BlockDeleteApi.as_view(),
         name="manager-resource-block-delete",
     ),
     *router.urls,
